@@ -58,6 +58,7 @@ import tw.hoonsor.soundflow.Graph
 import tw.hoonsor.soundflow.data.SourceStyle
 import tw.hoonsor.soundflow.player.PlayMode
 import tw.hoonsor.soundflow.player.Speed
+import tw.hoonsor.soundflow.player.TimeText
 import tw.hoonsor.soundflow.player.WidgetState
 import tw.hoonsor.soundflow.ui.rememberCover
 import tw.hoonsor.soundflow.ui.rememberPlayerUi
@@ -71,7 +72,7 @@ import tw.hoonsor.soundflow.ui.theme.toColor
 
 /**
  * 手勢控制面板（F53，設計畫布第 6 列）：點小工具的歌名跳出。
- * 小工具本身收不到滑動，上下滑切歌、左右滑調倍速、滑桿、播放模式都放在這個透明畫面。
+ * 小工具本身收不到滑動，上下滑切歌、左右滑調倍速、進度條、倍速滑桿、播放模式都放在這個透明畫面。
  */
 class WidgetPanelActivity : ComponentActivity() {
     private val presets = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
@@ -101,6 +102,8 @@ class WidgetPanelActivity : ComponentActivity() {
         val localFolders by Graph.local.state.collectAsState()
         val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         var dragSpeed by remember(ui.speed) { mutableFloatStateOf(ui.speed) }
+        var seeking by remember { mutableStateOf(false) }
+        var seekValue by remember { mutableFloatStateOf(0f) }
         Column(
             Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
@@ -110,6 +113,22 @@ class WidgetPanelActivity : ComponentActivity() {
             Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.border))
             GestureCard(ui.currentId, ui.thumbnailUrl, ui.title, ui.channel, source, ui.index, ui.prevTitle, ui.upNext.firstOrNull()?.title, ui.speed)
             Text("在上面的卡片：往上滑下一首、往下滑上一首、左右滑調倍速", style = SfType.meta, color = c.accentText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+
+            // 進度條（倬 2026-12-04）：拖曳時只改畫面，放開才跳過去，避免一路 seek 造成斷斷續續
+            val dur = ui.durationMs.coerceAtLeast(1)
+            val shown = if (seeking) seekValue else (ui.positionMs.toFloat() / dur).coerceIn(0f, 1f)
+            Column {
+                Slider(
+                    value = shown, enabled = ui.durationMs > 0,
+                    onValueChange = { seeking = true; seekValue = it },
+                    onValueChangeFinished = { Graph.player.seekTo((seekValue * dur).toLong()); seeking = false },
+                    colors = SliderDefaults.colors(thumbColor = c.text, activeTrackColor = c.accent, inactiveTrackColor = c.border),
+                )
+                Row {
+                    Text(TimeText.clock((shown * dur).toLong()), style = SfType.number, color = c.muted, modifier = Modifier.weight(1f))
+                    Text("-" + TimeText.clock(((1 - shown) * dur).toLong()), style = SfType.number, color = c.muted)
+                }
+            }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 Control(SfIcons.Prev, "上一首") { Graph.player.previous() }
