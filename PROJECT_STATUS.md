@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 目前版本 | v0.8.1（控制面板進度條；待實機確認，未打 tag）。v0.8.0 已合併進 main（每日自動備份＋還原，含播放模式三選一）；v0.7.x 小工具系列待實機確認、未打 tag；上一個正式版 v0.5.0 |
+| 目前版本 | v0.9.0（feat/logkit-backup 分支：問題排查紀錄＋自選備份資料夾；未合併、未打 tag）。v0.8.1（控制面板進度條；待實機確認，未打 tag）。v0.8.0 已合併進 main（每日自動備份＋還原，含播放模式三選一）；v0.7.x 小工具系列待實機確認、未打 tag；上一個正式版 v0.5.0 |
 | 階段 | SOP 第 5 步分版實作中（倬 2026-10-26 要求 YouTube 分享提前到 v0.4.0，先測它再測播放與小工具） |
 | GitHub | https://github.com/hoonsor/APK-SoundFlow（public） |
 | 最新測試版 | https://github.com/hoonsor/APK-SoundFlow/releases/tag/latest |
@@ -35,6 +35,7 @@
 - [x] v0.6.0：桌面小工具 `widget/SoundFlowWidget.kt`（Glance 1.1.1，PreferencesGlanceStateDefinition）、`widget/WidgetPickerActivity.kt`（換清單）、`player/QueueSnapshot.kt`（MediaItems 共用建構、清單快照、小工具狀態）；PlaybackService 事件時推送小工具（合併 0.5 秒、播放中每 30 秒刷新進度）、onPlaybackResumption
 - [x] v0.7.0：修小工具按鈕（`PlayerConnection` 切回主執行緒）；全幅沉浸四尺寸；手勢控制面板 `widget/WidgetPanelActivity.kt`；播放模式三段式（`PlayMode`，存在設定）；封面 `data/CoverStore.kt`＋`ui/CoverUi.kt`；本機音檔 `data/LocalRepository.kt`、`data/LocalLogic.kt`（`TrackKind.LOCAL`，音軌放在 TrackRepository 的 LOCAL 狀態）；找封面 `data/CoverSearchRepository.kt`
 - [x] v0.8.0：每日自動備份（共用模組 android-auto-backup 1.0.0，`tw/hoonsor/backup/`）＋`backup/BackupLogic.kt`（純邏輯）、`backup/SoundFlowBackup.kt`（匯出、還原、SoundFlowBackupSource）、`ui/BackupRows.kt`（設定頁「備份與還原」）
+- [x] v0.9.0：問題排查紀錄（共用模組 android-logkit 1.0.0，`tw/hoonsor/log/`、`ui/LogRows.kt`）、自選備份資料夾（android-auto-backup 升 1.1.0）、播放與音訊焦點等記錄點
 - [ ] 後端：sf_progress（進度雲端同步）、Edge Function drive-token、Google Cloud OAuth
 - [ ] N100 封存工作（Supabase → Google Drive）
 
@@ -42,6 +43,7 @@
 
 | 版本 | 日期 | commit | 變更 | 為什麼 |
 |---|---|---|---|---|
+| v0.9.0 | 2026/12/05 | （feat/logkit-backup） | 設定頁新增「問題排查紀錄」（分享 Log、存成檔案、清除）；記錄播放服務啟停、播放／暫停原因（音訊焦點、拔耳機）、換歌、睡眠計時、小工具按鈕、連線錯誤、閃退；備份可選自己的資料夾（android-auto-backup 1.1.0） | 倬要求每個 APP 都能一鍵匯出 Log 給 AI 排查，備份資料夾可自選 |
 | v0.8.1 | 2026/12/04 | （本次） | 小工具控制面板新增可拖曳的進度條（放開才跳轉）與已播／剩餘時間 | 倬：點小工具開的畫面沒有播放條可以拖 |
 | v0.8.0 | 2026/11/10 | 87eb7e1 | 每天自動備份到手機的 Documents/HoonsorBackup/SoundFlow/（LAB 版 SoundFlow-LAB），Dropsync 同步到 Dropbox；內容沒變不另存、只留 7 份；設定頁「備份與還原」：開關、上次備份、立即備份、從備份檔還原 | 收聽進度、設定、自己挑的封面只存在手機，換機或重裝就沒了；套用 hoonsor-kit 共用模組 |
 | v0.7.7 | 2026/11/09 | 34c7789 | 5×1 下排拆成左右兩組 Row | 真正原因：Glance 的 Row 最多 10 個子元件，第 11 個（+10）被丟掉 |
@@ -124,6 +126,10 @@
 - [ ] v0.8.0：選一個不是 SoundFlow 的 zip（或語音總控的 json）→ 顯示「這不是 SoundFlow 的備份檔」，資料不變
 - [ ] v0.8.0：LAB 版的備份在 SoundFlow-LAB 資料夾，與正式版互不刪除
 - [ ] v0.8.0：重裝後還原：本機音檔要重新匯入資料夾，進度與自己挑的封面會接上（id 由檔案網址推得，同一支手機同一個資料夾應該一樣，**未實測**）
+- [ ] v0.9.0：設定 → 備份與還原 →「選擇備份資料夾」選一個資料夾 → 說明文字變成該資料夾；按「立即備份」後檔案出現在該資料夾；「改回預設資料夾」後回到 Documents/HoonsorBackup/SoundFlow/（模擬器選資料夾會讓 System UI ANR，只能實機測）
+- [ ] v0.9.0：播放一首 → 打電話或開導航語音（音訊焦點被搶）→ 拔耳機 → 按小工具播放 → 設定 → 問題排查紀錄 →「存成檔案」存到下載，打開看得到「開始播放」「AUDIOFOCUS_LOSS_TRANSIENT」「BECOMING_NOISY」「小工具按鈕」
+- [ ] v0.9.0：「分享 Log」→ 分享到 LINE 與雲端硬碟都收得到 .txt 檔
+- [ ] v0.9.0：LAB 版的 Log 匯出檔名以 SoundFlow-LAB 開頭
 
 ## 下一步
 
@@ -133,6 +139,20 @@
 4. SOP 第 5 步接下來（2026-10-26 再調整）：v0.7.x 待播佇列、搜尋 → v0.8.0 快取與 Drive 封存 → v0.9.0 Agent API 實作 → 備份、健康檢查
 
 ## 交接紀錄
+
+### 2026-12-05／電腦 A（feat/logkit-backup worktree：D:\dev\wt\APK-SoundFlow-logkit）
+- 完成 v0.9.0：android-auto-backup 升 1.1.0（專案版只差在 lambda，直接換成模組庫版本）、安裝 android-logkit 1.0.0；`App.onCreate` 先 `HLog.init` 再設 `AutoBackup.logger`；Manifest 加 `HLogProvider`；設定頁新增「問題排查紀錄」區塊（`ui/LogRows.kt`），「備份與還原」加「選擇備份資料夾／改回預設資料夾」
+- 記錄點清單見 AGENTS.md「問題排查紀錄（HLog）規則」
+- **決定＋原因**
+  - 音訊焦點用 Player.Listener 的原因代碼記（`onPlayWhenReadyChanged`、`onPlaybackSuppressionReasonChanged`），不另外註冊 AudioFocus listener：焦點由 ExoPlayer（handleAudioFocus=true）管理，自己再要求焦點會互搶
+  - 原因代碼的中文放純邏輯 `PlayerLogText`，測試用 Media3 的常數核對，升級 Media3 時常數變了會被抓到
+  - Supabase 錯誤集中在 `SupabaseClient.execute` 記一次（動作名＋路徑＋HTTP 狀態碼），不記查詢字串與權杖；各 Repository 只補「讀哪個分頁失敗」
+  - 選資料夾、匯出結果顯示在區塊內，不用 Toast（沿用 AGENTS.md 的 ColorOS 規則）
+- **放棄＋原因**：每次進度存檔（5 秒一次）都記一筆——太多，Log 很快被覆蓋；只記開始、暫停、換歌與原因
+- 驗證：`testProdDebugUnitTest` 92 項全過（新增 PlayerLogTextTest 2 項、HLogTest）；`assembleProdDebug` 成功；**沒用模擬器、沒實機**
+- 未完成：合併、push、tag 由主線做；待實機驗證見上方 v0.9.0 四項
+- 下一步：主線用模擬器驗 Log 分享面板與記錄點，倬實機驗選資料夾與存成檔案
+- 環境注意：無新環境變數；建置仍用 JDK 21
 
 ### 2026-12-04／電腦 A
 - 倬要求：點小工具開的控制面板（`WidgetPanelActivity`）要有可拖曳的播放條

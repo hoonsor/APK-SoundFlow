@@ -1,5 +1,6 @@
 package tw.hoonsor.soundflow.data
 
+import tw.hoonsor.log.HLog
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +58,7 @@ class TrackRepository(
             flow.value = TrackListState(items = list, syncedAt = Instant.now())
             onRefreshed(list)
         } catch (e: SfException) {
+            HLog.w("Tracks", "讀取 ${kind.key} 清單失敗（HTTP ${e.code}）")
             flow.update { it.copy(loading = false, error = e.message) }
         }
     }

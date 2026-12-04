@@ -70,6 +70,7 @@ import tw.hoonsor.soundflow.ui.theme.SfSemantic
 import tw.hoonsor.soundflow.ui.theme.SfThemeId
 import tw.hoonsor.soundflow.ui.theme.toColor
 import tw.hoonsor.soundflow.ui.theme.toColors
+import tw.hoonsor.log.HLog
 
 /**
  * 桌面小工具「全幅沉浸」（F53，設計畫布第 7 列）：封面鋪滿＋暗色遮罩，依大小切換 2×1、5×1、2×2、4×2。
@@ -383,8 +384,14 @@ private fun ListChip(s: WidgetState, modifier: GlanceModifier) {
 }
 
 // ── 按鈕動作：Glance 在 App 的 process 裡執行；PlayerConnection 負責切回主執行緒，需要時從快照接續 ──
+/** 小工具按鈕被按：記進問題排查紀錄（按了沒反應時查得到是沒收到，還是播放器沒動） */
+private fun logTap(name: String) = HLog.i("Widget", "小工具按鈕：$name")
+
 class PlayPauseAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = Graph.player.togglePlayNow()
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        logTap("播放／暫停")
+        Graph.player.togglePlayNow()
+    }
 }
 
 private suspend fun seekBy(deltaMs: Long) = Graph.player.exec {
@@ -393,33 +400,52 @@ private suspend fun seekBy(deltaMs: Long) = Graph.player.exec {
 
 // 點一下立刻換歌。v0.7.4 試過點兩下快轉，但 Nova 的全域雙擊手勢會先攔走（倬 2026-11-07 回報），改成專用的 ±10 秒按鈕
 class NextAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        logTap("下一首")
         Graph.player.exec { if (it.hasNextMediaItem()) it.seekToNextMediaItem() }
+    }
 }
 
 class PrevAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = Graph.player.exec { it.seekToPrevious() }
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        logTap("上一首")
+        Graph.player.exec { it.seekToPrevious() }
+    }
 }
 
 class Back10Action : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = seekBy(-SEEK_MS)
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        logTap("後退 10 秒")
+        seekBy(-SEEK_MS)
+    }
 }
 
 class Fwd10Action : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = seekBy(SEEK_MS)
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        logTap("前進 10 秒")
+        seekBy(SEEK_MS)
+    }
 }
 
 private const val SEEK_MS = 10_000L
 
 class SpeedAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        logTap("倍速")
         Graph.player.exec { it.setPlaybackSpeed(Speed.nextWidget(it.playbackParameters.speed)) }
+    }
 }
 
 class ModeAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = Graph.player.cycleModeNow()
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        logTap("播放模式")
+        Graph.player.cycleModeNow()
+    }
 }
 
 class SleepAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = Graph.player.cycleSleepNow()
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        logTap("睡眠計時")
+        Graph.player.cycleSleepNow()
+    }
 }

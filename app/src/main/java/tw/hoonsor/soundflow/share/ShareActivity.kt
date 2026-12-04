@@ -1,5 +1,6 @@
 package tw.hoonsor.soundflow.share
 
+import tw.hoonsor.log.HLog
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -69,7 +70,7 @@ class ShareActivity : ComponentActivity() {
         // 送出放在 App 層級的 scope：使用者提早點掉卡片，工作照樣送出
         Graph.appScope.launch {
             val auth = Graph.auth.state.first { it != AuthState.Loading }
-            if (auth !is AuthState.SignedIn) { ui.value = Ui.NeedLogin; return@launch }
+            if (auth !is AuthState.SignedIn) { HLog.w("Share", "收到分享但還沒登入"); ui.value = Ui.NeedLogin; return@launch }
             ui.value = runCatching { Graph.jobs.enqueue(shared.orEmpty()) }.fold(
                 onSuccess = {
                     when (it) {
@@ -79,7 +80,7 @@ class ShareActivity : ComponentActivity() {
                         EnqueueResult.SavedOffline -> Ui.Done(true, "現在沒網路，先存在手機，連上後自動送出")
                     }
                 },
-                onFailure = { Ui.Done(false, it.message ?: "送出失敗") },
+                onFailure = { HLog.e("Share", "YouTube 分享送出失敗", it); Ui.Done(false, it.message ?: "送出失敗") },
             )
         }
 

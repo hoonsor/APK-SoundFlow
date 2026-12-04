@@ -145,6 +145,7 @@ private fun SettingsScreen(theme: SfThemeId, onThemeChange: (SfThemeId) -> Unit)
         }
         Section("帳號與雲端") { AccountRows() }
         Section("備份與還原") { BackupRows() }
+        Section("問題排查紀錄") { LogRows() }
         Text(
             "SoundFlow v${BuildConfig.VERSION_NAME} · ${context.packageName}",
             style = SfType.number, color = c.muted, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

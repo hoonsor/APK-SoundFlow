@@ -131,3 +131,45 @@ object SeekBy {
         return if (durationMs != null && durationMs > 0) t.coerceAtMost(durationMs) else t
     }
 }
+
+/**
+ * 問題排查紀錄（HLog）用的文字：把 Media3 的原因代碼轉成中文。
+ * 數字對應 Media3 1.5 的 Player 常數（PlayerLogTextTest 用真正的常數核對，升級 Media3 時會抓到變動）。
+ * 音訊焦點：AUDIOFOCUS_LOSS → playWhenReady 變 false（原因 2）；
+ * AUDIOFOCUS_LOSS_TRANSIENT 與 CAN_DUCK → 暫停（suppression 1；內容類型是語音，ExoPlayer 遇到 CAN_DUCK 也是暫停而不是降音量）；
+ * AUDIOFOCUS_GAIN → suppression 回到 0、自動繼續。
+ */
+object PlayerLogText {
+    fun playWhenReadyReason(reason: Int): String = when (reason) {
+        1 -> "使用者操作"
+        2 -> "音訊焦點被搶走 AUDIOFOCUS_LOSS"
+        3 -> "耳機拔除或藍牙斷線 BECOMING_NOISY"
+        4 -> "遠端控制（藍牙、通知列、手錶）"
+        5 -> "這首播完後停住"
+        6 -> "暫停太久被系統停止"
+        else -> "原因 $reason"
+    }
+
+    fun suppression(reason: Int): String = when (reason) {
+        0 -> "恢復出聲（重新取得音訊焦點 AUDIOFOCUS_GAIN 或輸出裝置恢復）"
+        1 -> "暫時失去音訊焦點 AUDIOFOCUS_LOSS_TRANSIENT／CAN_DUCK（來電、導航、其他 App 短暫出聲），自動暫停"
+        2, 3 -> "輸出裝置不適合播放，暫停"
+        else -> "暫停原因 $reason"
+    }
+
+    fun transitionReason(reason: Int): String = when (reason) {
+        0 -> "單曲循環"
+        1 -> "自動下一首"
+        2 -> "跳轉"
+        3 -> "清單換了"
+        else -> "原因 $reason"
+    }
+
+    fun state(state: Int): String = when (state) {
+        1 -> "閒置"
+        2 -> "緩衝中"
+        3 -> "就緒"
+        4 -> "播完"
+        else -> "狀態 $state"
+    }
+}

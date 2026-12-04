@@ -1,5 +1,6 @@
 package tw.hoonsor.soundflow.data
 
+import tw.hoonsor.log.HLog
 import android.content.Context
 import android.content.Intent
 import android.media.MediaMetadataRetriever
@@ -92,7 +93,8 @@ class LocalRepository(
                 do { rerun = false; scanOnce() } while (rerun)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                HLog.e("Local", "掃描本機音檔失敗", e)
                 _state.update { it.copy(error = "掃描失敗，請往下拉再試一次") }
             } finally {
                 _state.update { it.copy(scanning = false) }
@@ -106,7 +108,11 @@ class LocalRepository(
         val unreadable = mutableListOf<LocalFolder>()
         withContext(Dispatchers.IO) {
             _state.value.folders.forEach { folder ->
-                runCatching { walk(folder, old, found) }.onFailure { if (it is CancellationException) throw it else unreadable += folder }
+                runCatching { walk(folder, old, found) }.onFailure {
+                    if (it is CancellationException) throw it
+                    HLog.w("Local", "資料夾讀不到（已匯入的第 ${_state.value.folders.indexOf(folder) + 1} 個）", it)
+                    unreadable += folder
+                }
             }
         }
         // 讀不到的資料夾保留舊資料，不要因為一時失敗就把清單清空
@@ -115,6 +121,7 @@ class LocalRepository(
         val removed = old.keys - all.map { it.id }.toSet()
         if (removed.isNotEmpty()) withContext(Dispatchers.IO) { covers.remove(removed) }
         _state.update { it.copy(entries = all, error = unreadable.firstOrNull()?.let { f -> "「${f.name}」讀不到了，請移除後重新匯入" }) }
+        HLog.i("Local", "掃描完成：${all.size} 首、移除 ${removed.size} 首、讀不到的資料夾 ${unreadable.size} 個")
         persist()
         publish()
     }

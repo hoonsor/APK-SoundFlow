@@ -1,5 +1,6 @@
 package tw.hoonsor.soundflow.data
 
+import tw.hoonsor.log.HLog
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -77,6 +78,7 @@ class AuthRepository(
             fresh.accessToken
         } catch (e: SfException) {
             // 只有伺服器明確拒絕才登出；網路問題保留登入，下次再試
+            HLog.w("Auth", "刷新登入失敗（HTTP ${e.code}）${if (e.code in 400..499) "，登出" else "，保留登入"}")
             if (e.code in 400..499) clear()
             throw e
         }

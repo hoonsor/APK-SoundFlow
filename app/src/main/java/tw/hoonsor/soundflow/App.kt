@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import tw.hoonsor.backup.AutoBackup
+import tw.hoonsor.log.HLog
 import tw.hoonsor.soundflow.data.AuthRepository
 import tw.hoonsor.soundflow.data.AuthState
 import tw.hoonsor.soundflow.data.CoverSearchRepository
@@ -21,9 +23,12 @@ import tw.hoonsor.soundflow.player.PlayerConnection
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        // 問題排查紀錄（hoonsor-kit android-logkit）：最先初始化，之後的例外與備份結果才記得到
+        HLog.init(this, if (packageName.endsWith(".lab")) "SoundFlow-LAB" else "SoundFlow")
+        AutoBackup.logger = AutoBackup.Logger { msg -> HLog.i("Backup", msg) }
         Graph.init(this)
         // 每日自動備份（hoonsor-kit android-auto-backup）：開著才排，已排好不會重排
-        runCatching { tw.hoonsor.backup.AutoBackup.ensureScheduled(this) }
+        runCatching { AutoBackup.ensureScheduled(this) }.onFailure { HLog.e("Backup", "排程每日備份失敗", it) }
     }
 }
 
@@ -69,7 +74,9 @@ object Graph {
         appScope.launch {
             auth.load()
             // 沒網路時存下的 YouTube 分享，登入狀態確定後補送
-            if (auth.state.value is AuthState.SignedIn) runCatching { jobs.flushPending() }
+            if (auth.state.value is AuthState.SignedIn) {
+                runCatching { jobs.flushPending() }.onFailure { HLog.e("Jobs", "補送離線分享失敗", it) }
+            }
         }
         appScope.launch { progress.load() }
     }

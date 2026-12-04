@@ -1,5 +1,6 @@
 package tw.hoonsor.soundflow.data
 
+import tw.hoonsor.log.HLog
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +46,7 @@ class JobRepository(
         return try {
             send(link)
         } catch (e: SfException) {
-            if (e.code == 0) { addPending(link.canonicalUrl); EnqueueResult.SavedOffline } else throw e
+            if (e.code == 0) { HLog.i("Jobs", "沒網路，分享先存手機"); addPending(link.canonicalUrl); EnqueueResult.SavedOffline } else throw e
         }
     }
 
@@ -70,6 +71,7 @@ class JobRepository(
                 val link = YouTubeLink.parse(url) ?: return@filter false
                 runCatching { send(link) }.isFailure
             }
+            HLog.i("Jobs", "補送離線分享：${urls.size} 筆，剩 ${left.size} 筆沒送出")
             writePending(left)
         }
     }

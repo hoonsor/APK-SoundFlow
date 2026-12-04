@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import tw.hoonsor.log.HLog
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -67,11 +68,14 @@ class SupabaseClient(private val baseUrl: String, private val apiKey: String) {
         val res = try {
             http.newCall(req).execute()
         } catch (e: IOException) {
+            HLog.w("Api", "$action ${req.url.encodedPath}：連不上 Supabase（${e.javaClass.simpleName}）")
             throw SfException(0, "連不上 Supabase，請確認網路後再試")
         }
         res.use {
             val text = it.body?.string().orEmpty()
             if (it.isSuccessful) return text
+            // 只記動作名、路徑（不含查詢字串）與 HTTP 狀態碼；查詢字串含 id、標頭含權杖，都不記
+            HLog.w("Api", "$action ${req.url.encodedPath} 失敗：HTTP ${it.code}")
             throw SfException(it.code, SupabaseErrors.message(action, it.code, text))
         }
     }

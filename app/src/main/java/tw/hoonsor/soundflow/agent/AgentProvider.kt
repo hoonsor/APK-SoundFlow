@@ -6,6 +6,7 @@ import org.json.JSONObject
 import tw.hoonsor.agent.AgentRequest
 import tw.hoonsor.agent.HoonsorAgent
 import tw.hoonsor.agent.HoonsorAgentProvider
+import tw.hoonsor.log.HLog
 import tw.hoonsor.soundflow.BuildConfig
 import tw.hoonsor.soundflow.Graph
 
@@ -36,8 +37,10 @@ class AgentProvider : HoonsorAgentProvider() {
     override fun execute(request: AgentRequest): JSONObject {
         val names = AgentManifest.actionNames(manifest)
         if (request.action !in names) {
+            HLog.w("Agent", "execute ${request.action} → NOT_FOUND")
             return HoonsorAgent.fail(HoonsorAgent.NOT_FOUND, "SoundFlow 沒有「${request.action}」這個動作")
         }
+        HLog.i("Agent", "execute ${request.action} → INTERNAL（語音動作規劃中）")
         return HoonsorAgent.fail(HoonsorAgent.INTERNAL, "SoundFlow 的語音控制還沒做好，之後的版本就能用")
     }
 

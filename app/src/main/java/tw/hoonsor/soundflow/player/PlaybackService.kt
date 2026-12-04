@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
@@ -33,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import tw.hoonsor.log.HLog
 import tw.hoonsor.soundflow.Graph
 import tw.hoonsor.soundflow.data.TrackKind
 import tw.hoonsor.soundflow.ui.MainActivity
@@ -56,12 +58,15 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        HLog.i(TAG, "播放服務啟動")
         Graph.init(application)
         // 私人 bucket（YouTube 音檔）：每次請求才向 AuthRepository 取有效權杖，長時間播放權杖過期也會自動換新
         val http = DefaultHttpDataSource.Factory()
         val authed = ResolvingDataSource.Factory(http) { spec ->
             if (!SfUrls.needsAuth(spec.uri.toString())) return@Factory spec
-            val token = runBlocking { runCatching { Graph.auth.accessToken() }.getOrNull() } ?: return@Factory spec
+            val token = runBlocking {
+                runCatching { Graph.auth.accessToken() }.onFailure { HLog.w(TAG, "私人音檔取不到登入權杖", it) }.getOrNull()
+            } ?: return@Factory spec
             spec.withAdditionalHeaders(mapOf("Authorization" to "Bearer $token", "apikey" to BuildConfig.SUPABASE_KEY))
         }
         player = ExoPlayer.Builder(this)
@@ -107,10 +112,13 @@ class PlaybackService : MediaSessionService() {
 
     /** 從最近使用的 App 滑掉時：沒在播就整個結束，有在播就繼續（像一般音樂 App） */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+        val stop = !player.playWhenReady || player.mediaItemCount == 0
+        HLog.i(TAG, if (stop) "App 從最近使用滑掉，沒在播，結束播放服務" else "App 從最近使用滑掉，繼續背景播放")
+        if (stop) stopSelf()
     }
 
     override fun onDestroy() {
+        HLog.i(TAG, "播放服務結束")
         saveProgress()
         scope.cancel()
         session?.run { player.release(); release() }
@@ -122,21 +130,39 @@ class PlaybackService : MediaSessionService() {
         override fun onEvents(player: Player, events: Player.Events) = scheduleWidget()
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            HLog.i(TAG, if (isPlaying) "開始播放：${nowPlaying()}" else "停止出聲：${stateText()}")
             if (isPlaying) startSaver() else { saver?.cancel(); saveProgress() }
+        }
+
+        /** 播放／暫停的原因：使用者、音訊焦點（AUDIOFOCUS_LOSS）、拔耳機（BECOMING_NOISY）、播完 */
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            HLog.i(TAG, "playWhenReady=$playWhenReady（${PlayerLogText.playWhenReadyReason(reason)}）")
+        }
+
+        /** 暫時失去音訊焦點（AUDIOFOCUS_LOSS_TRANSIENT，例如來電、導航語音）：ExoPlayer 自動暫停，拿回焦點（GAIN）自動繼續 */
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) {
+            HLog.i(TAG, PlayerLogText.suppression(reason))
+        }
+
+        /** 串流或解碼錯誤（網路斷線、權杖過期、檔案不存在、格式不支援） */
+        override fun onPlayerError(error: PlaybackException) {
+            HLog.e(TAG, "播放錯誤 ${error.errorCodeName}：${nowPlaying()}", error)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             // 自動播到下一集：上一集算聽完；睡眠計時設成「本集結束」就停
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 previousId?.let { id -> scope.launch { Graph.progress.markPlayed(id, true) } }
-                if (sleepEndOfTrack) { player.pause(); clearSleep() }
+                if (sleepEndOfTrack) { HLog.i(TAG, "睡眠計時（本集結束）到，暫停播放"); player.pause(); clearSleep() }
             }
             previousId = mediaItem?.mediaId
+            HLog.i(TAG, "換到：${nowPlaying()}（${PlayerLogText.transitionReason(reason)}）")
             applyKindSpeed(mediaItem)
         }
 
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_ENDED) {
+                HLog.i(TAG, "清單播完：${nowPlaying()}")
                 player.currentMediaItem?.mediaId?.let { id -> scope.launch { Graph.progress.markPlayed(id, true) } }
                 if (sleepEndOfTrack) clearSleep()
             }
@@ -152,6 +178,15 @@ class PlaybackService : MediaSessionService() {
         }
     }
     private var previousId: String? = null
+
+    /** Log 用：歌名（可記）＋分頁種類＋第幾首；不記網址與權杖 */
+    private fun nowPlaying(): String {
+        val item = player.currentMediaItem ?: return "（沒有音軌）"
+        val title = item.mediaMetadata.title?.toString().orEmpty().ifBlank { item.mediaId }
+        return "「$title」${kindOf(item)?.key ?: "?"} ${player.currentMediaItemIndex + 1}/${player.mediaItemCount}"
+    }
+
+    private fun stateText() = "${PlayerLogText.state(player.playbackState)}，playWhenReady=${player.playWhenReady}"
 
     private fun saveMode() {
         val repeat = if (player.repeatMode == Player.REPEAT_MODE_ONE) Repeat.ONE else Repeat.ALL
@@ -233,13 +268,14 @@ class PlaybackService : MediaSessionService() {
             )
             // 播放器被清空（例如停止）時保留上一次的內容，小工具才看得到「上次聽到哪」
             if (state.hasTrack || !WidgetState.load(applicationContext).hasTrack) {
-                runCatching { SoundFlowWidget.push(applicationContext, state) }
+                runCatching { SoundFlowWidget.push(applicationContext, state) }.onFailure { HLog.e(TAG, "更新桌面小工具失敗", it) }
             }
         }
     }
 
     // ── 睡眠計時（F16）：時間到前 10 秒音量淡出再暫停 ─────────────────
     private fun setSleep(minutes: Int, endOfTrack: Boolean) {
+        HLog.i(TAG, when { endOfTrack -> "睡眠計時：本集結束"; minutes > 0 -> "睡眠計時：$minutes 分鐘"; else -> "睡眠計時：取消" })
         sleepJob?.cancel()
         player.volume = 1f
         sleepEndOfTrack = endOfTrack
@@ -248,7 +284,7 @@ class PlaybackService : MediaSessionService() {
             sleepJob = scope.launch {
                 while (isActive) {
                     val left = sleepEndsAt - System.currentTimeMillis()
-                    if (left <= 0) { player.pause(); player.volume = 1f; clearSleep(); break }
+                    if (left <= 0) { HLog.i(TAG, "睡眠計時到，暫停播放"); player.pause(); player.volume = 1f; clearSleep(); break }
                     if (left < FADE_MS) player.volume = (left.toFloat() / FADE_MS).coerceIn(0.05f, 1f)
                     delay(if (left < FADE_MS) 200 else 1_000)
                 }
@@ -291,6 +327,7 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val snap = QueueSnapshot.load(applicationContext)
             val items = snap?.tracks?.mapNotNull { MediaItems.of(it) }.orEmpty()
+            HLog.i(TAG, "系統要求接續播放（${controller.packageName}）：快照 ${items.size} 首")
             if (snap == null || items.isEmpty()) return Futures.immediateFailedFuture(UnsupportedOperationException("沒有可接續的清單"))
             val idx = snap.tracks.getOrNull(snap.index)?.let { t -> items.indexOfFirst { it.mediaId == t.id } }?.takeIf { it >= 0 } ?: 0
             return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(items, idx, snap.positionMs))
@@ -322,6 +359,7 @@ class PlaybackService : MediaSessionService() {
         const val ARG_MINUTES = "minutes"
         const val ARG_END_OF_TRACK = "endOfTrack"
         const val ARG_ENABLED = "enabled"
+        private const val TAG = "Player"
         private const val FADE_MS = 10_000L
         private const val COVER_SYNC_MS = 500L
     }

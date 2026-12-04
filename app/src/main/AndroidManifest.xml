@@ -153,5 +153,12 @@
                 <action android:name="tw.hoonsor.agent.PROVIDER" />
             </intent-filter>
         </provider>
+
+        <!-- 問題排查紀錄（hoonsor-kit android-logkit）：匯出 Log 的唯讀分享（只開放 cache/hlog-export/ 的匯出檔） -->
+        <provider
+            android:name="tw.hoonsor.log.HLogProvider"
+            android:authorities="${applicationId}.hlog"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
