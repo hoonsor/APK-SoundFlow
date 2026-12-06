@@ -45,7 +45,7 @@
 app/src/main/java/tw/hoonsor/
 ├─ agent/HoonsorAgent.kt          共用 SDK（整份複製自 APK-VoiceHub，不要在這裡改）
 ├─ backup/AutoBackup.java、BackupJobService.java  共用模組 android-auto-backup 1.1.0（hoonsor-kit，不要在這裡改，改模組庫）
-├─ log/HLog.java、HLogProvider.java  共用模組 android-logkit 1.0.0（問題排查紀錄；不要在這裡改，改模組庫）
+├─ log/HLog.java、HLogProvider.java  共用模組 android-logkit 1.1.0（問題排查紀錄＋傳給 Claude；不要在這裡改，改模組庫）
 └─ soundflow/
    ├─ App.kt                      Application＋Graph（手動依賴注入）
    ├─ agent/AgentProvider.kt      Agent API：describe 讀 assets 的 agent-manifest.json
@@ -135,7 +135,7 @@ worker/                          N100 轉檔服務（Python 標準庫＋yt-dlp�
 ## 問題排查紀錄（HLog）規則
 
 - `App.onCreate` 第一行 `HLog.init`（LAB 版名稱 `SoundFlow-LAB`），接著 `AutoBackup.logger` 寫進 HLog；Manifest 有 `HLogProvider`（`${applicationId}.hlog`）
-- 設定頁「問題排查紀錄」在 `ui/LogRows.kt`；「選擇備份資料夾」在 `ui/BackupRows.kt`（結果都顯示在區塊內，不用 Toast）
+- 設定頁「問題排查紀錄」在 `ui/LogRows.kt`（按鈕「傳給 Claude」＝`HLog.uploadAsync`、自動上傳開關；上傳檔存備份資料夾）；目前沒有語音動作 `log_upload`（Agent API 仍是規劃版，實作 Provider 時再補）；「選擇備份資料夾」在 `ui/BackupRows.kt`（結果都顯示在區塊內，不用 Toast）
 - 記錄點（新增功能時照這個標準補）：
   - `player/PlaybackService.kt`：服務 onCreate／onDestroy／onTaskRemoved、`onIsPlayingChanged`、`onPlayWhenReadyChanged`（原因：使用者、AUDIOFOCUS_LOSS、BECOMING_NOISY、遠端）、`onPlaybackSuppressionReasonChanged`（LOSS_TRANSIENT／CAN_DUCK、GAIN）、`onPlayerError`、換歌、清單播完、睡眠計時設定與到時、系統接續播放、小工具推送失敗、私人音檔取不到權杖
   - 原因代碼的中文在 `PlayerLogText`（`PlaybackLogic.kt`），`PlayerLogTextTest` 用 Media3 常數核對；升級 Media3 要跑這個測試

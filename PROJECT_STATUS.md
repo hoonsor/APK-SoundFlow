@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 目前版本 | v0.9.0（feat/logkit-backup 分支：問題排查紀錄＋自選備份資料夾；未合併、未打 tag）。v0.8.1（控制面板進度條；待實機確認，未打 tag）。v0.8.0 已合併進 main（每日自動備份＋還原，含播放模式三選一）；v0.7.x 小工具系列待實機確認、未打 tag；上一個正式版 v0.5.0 |
+| 目前版本 | v0.10.0（feat/log-upload 分支：Log 傳給 Claude；未合併、未打 tag）。v0.9.0（feat/logkit-backup 分支：問題排查紀錄＋自選備份資料夾；未合併、未打 tag）。v0.8.1（控制面板進度條；待實機確認，未打 tag）。v0.8.0 已合併進 main（每日自動備份＋還原，含播放模式三選一）；v0.7.x 小工具系列待實機確認、未打 tag；上一個正式版 v0.5.0 |
 | 階段 | SOP 第 5 步分版實作中（倬 2026-10-26 要求 YouTube 分享提前到 v0.4.0，先測它再測播放與小工具） |
 | GitHub | https://github.com/hoonsor/APK-SoundFlow（public） |
 | 最新測試版 | https://github.com/hoonsor/APK-SoundFlow/releases/tag/latest |
@@ -43,6 +43,7 @@
 
 | 版本 | 日期 | commit | 變更 | 為什麼 |
 |---|---|---|---|---|
+| v0.10.0 | 2026/12/06 | （feat/log-upload） | android-logkit 升 1.1.0；設定頁「問題排查紀錄」新增「傳給 Claude」（Log 存進備份資料夾，Dropsync 同步）、上傳狀態與「自動傳給 Claude」開關（每天一次、閃退／ANR 後下次啟動） | 倬不想再手動匯出、傳檔、貼給 Claude |
 | v0.9.0 | 2026/12/05 | （feat/logkit-backup） | 設定頁新增「問題排查紀錄」（分享 Log、存成檔案、清除）；記錄播放服務啟停、播放／暫停原因（音訊焦點、拔耳機）、換歌、睡眠計時、小工具按鈕、連線錯誤、閃退；備份可選自己的資料夾（android-auto-backup 1.1.0） | 倬要求每個 APP 都能一鍵匯出 Log 給 AI 排查，備份資料夾可自選 |
 | v0.8.1 | 2026/12/04 | （本次） | 小工具控制面板新增可拖曳的進度條（放開才跳轉）與已播／剩餘時間 | 倬：點小工具開的畫面沒有播放條可以拖 |
 | v0.8.0 | 2026/11/10 | 87eb7e1 | 每天自動備份到手機的 Documents/HoonsorBackup/SoundFlow/（LAB 版 SoundFlow-LAB），Dropsync 同步到 Dropbox；內容沒變不另存、只留 7 份；設定頁「備份與還原」：開關、上次備份、立即備份、從備份檔還原 | 收聽進度、設定、自己挑的封面只存在手機，換機或重裝就沒了；套用 hoonsor-kit 共用模組 |
@@ -65,6 +66,7 @@
 
 ## 待實機驗證
 
+- [ ] v0.10.0：設定 → 問題排查紀錄 → 按「傳給 Claude」，備份資料夾出現 `SoundFlow-log-*.txt` 並同步到 Dropbox；開關關閉後不再自動傳
 - [x] 正式版與 LAB 版可同時安裝，名稱分別為 SoundFlow／SoundFlow LAB
 - [ ] 設定 → 佈景主題三選一，點了立即換色，重開 App 後仍記得
 - [ ] 語音總控「動作」頁掃描得到 SoundFlow（21 個動作顯示為規劃中）：需要共用簽章版
@@ -139,6 +141,14 @@
 4. SOP 第 5 步接下來（2026-10-26 再調整）：v0.7.x 待播佇列、搜尋 → v0.8.0 快取與 Drive 封存 → v0.9.0 Agent API 實作 → 備份、健康檢查
 
 ## 交接紀錄
+
+### 2026-12-06／電腦 A（feat/log-upload worktree：D:\dev\wt\APK-SoundFlow-logkit）
+- 完成 v0.10.0：`HLog.java`、`HLogTest.kt` 換成 android-logkit 1.1.0（專案沒有自己的改動，直接覆蓋）；`ui/LogRows.kt` 新增主要按鈕「傳給 Claude」（`HLog.uploadAsync`，進行中顯示「整理中…」）、「分享 Log」改次要樣式、按鈕分兩列、上傳狀態與資料夾、「自動傳給 Claude」開關；README／AGENTS.md 更新
+- **決定＋原因**：結果沿用區塊內訊息，不用 Toast（AGENTS.md 的 ColorOS 規則，與簡報的 Toast 描述不同）；沒做語音動作 `log_upload`：Agent API 仍是規劃版（manifest 全部 `planned`，execute 一律回尚未完成）
+- **放棄＋原因**：無
+- 未完成：合併、push、tag 由主線做；語音動作等 Agent API 實作時補
+- 下一步：主線驗證後發版；倬實機驗證見「待實機驗證」
+- 環境注意：無新環境變數；建置用 JDK 21
 
 ### 2026-12-05／電腦 A（feat/logkit-backup worktree：D:\dev\wt\APK-SoundFlow-logkit）
 - 完成 v0.9.0：android-auto-backup 升 1.1.0（專案版只差在 lambda，直接換成模組庫版本）、安裝 android-logkit 1.0.0；`App.onCreate` 先 `HLog.init` 再設 `AutoBackup.logger`；Manifest 加 `HLogProvider`；設定頁新增「問題排查紀錄」區塊（`ui/LogRows.kt`），「備份與還原」加「選擇備份資料夾／改回預設資料夾」
