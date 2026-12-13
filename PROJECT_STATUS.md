@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 目前版本 | v0.10.1（語音動作 folder_list、folder_play，Agent API 第一批可用動作；待實機確認，未打 tag）。v0.10.0 Log 傳給 Claude、v0.9.0 問題排查紀錄＋自選備份資料夾、v0.8.x 備份與小工具面板：皆已在 main、未打 tag；上一個正式版 v0.5.0 |
+| 目前版本 | v0.10.2（修正 LAB 版被語音總控當成「已不在手機上」；語音動作 folder_list、folder_play；待實機確認，未打 tag）。v0.10.0 Log 傳給 Claude、v0.9.0 問題排查紀錄＋自選備份資料夾、v0.8.x 備份與小工具面板：皆已在 main、未打 tag；上一個正式版 v0.5.0 |
 | 階段 | SOP 第 5 步分版實作中（倬 2026-10-26 要求 YouTube 分享提前到 v0.4.0，先測它再測播放與小工具） |
 | GitHub | https://github.com/hoonsor/APK-SoundFlow（public） |
 | 最新測試版 | https://github.com/hoonsor/APK-SoundFlow/releases/tag/latest |
@@ -43,7 +43,8 @@
 
 | 版本 | 日期 | commit | 變更 | 為什麼 |
 |---|---|---|---|---|
-| v0.10.1 | 2026/12/13 | （本次） | Agent API 新增並實作 `folder_list`（查詢資料夾）、`folder_play`（播放資料夾，預設隨機、含子資料夾）；health 改回 ok | 倬要語音總控能說「隨機播放某資料夾」 |
+| v0.10.2 | 2026/12/13 | （本次） | describe 的 package 改回報實際安裝的套件名（LAB 版是 .lab） | 倬：語音總控設定自訂指令時顯示「SoundFlow 已不在手機上」 |
+| v0.10.1 | 2026/12/13 | 2dcc52c | Agent API 新增並實作 `folder_list`（查詢資料夾）、`folder_play`（播放資料夾，預設隨機、含子資料夾）；health 改回 ok | 倬要語音總控能說「隨機播放某資料夾」 |
 | v0.10.0 | 2026/12/06 | （feat/log-upload） | android-logkit 升 1.1.0；設定頁「問題排查紀錄」新增「傳給 Claude」（Log 存進備份資料夾，Dropsync 同步）、上傳狀態與「自動傳給 Claude」開關（每天一次、閃退／ANR 後下次啟動） | 倬不想再手動匯出、傳檔、貼給 Claude |
 | v0.9.0 | 2026/12/05 | （feat/logkit-backup） | 設定頁新增「問題排查紀錄」（分享 Log、存成檔案、清除）；記錄播放服務啟停、播放／暫停原因（音訊焦點、拔耳機）、換歌、睡眠計時、小工具按鈕、連線錯誤、閃退；備份可選自己的資料夾（android-auto-backup 1.1.0） | 倬要求每個 APP 都能一鍵匯出 Log 給 AI 排查，備份資料夾可自選 |
 | v0.8.1 | 2026/12/04 | （本次） | 小工具控制面板新增可拖曳的進度條（放開才跳轉）與已播／剩餘時間 | 倬：點小工具開的畫面沒有播放條可以拖 |
@@ -144,6 +145,13 @@
 4. SOP 第 5 步接下來（2026-10-26 再調整）：v0.7.x 待播佇列、搜尋 → v0.8.0 快取與 Drive 封存 → v0.9.0 Agent API 實作 → 備份、健康檢查
 
 ## 交接紀錄
+
+### 2026-12-13（第 2 段）／電腦 A
+- 倬回報：語音總控 LAB「設定 › 新增自訂指令 › 讀取資料」顯示 SoundFlow 的查詢動作都「已不在手機上」
+- **原因**：describe 直接回傳 manifest 檔，`package` 寫死 `tw.hoonsor.soundflow`；語音總控（`ToolRegistry.execute`）用 describe 的 package 去找已偵測到的 APP，LAB 版實際是 `tw.hoonsor.soundflow.lab`，對不上就回「已不在手機上」。其他 APP（DataPack、GestureBox、Todo、Weather）都是在 describe 放 `context.packageName`，只有 SoundFlow 漏了
+- 完成 v0.10.2：`AgentManifest.forInstall` 把 version 與 package 換成實際值；新增測試 `describeUsesInstalledPackage`
+- 驗證：104 個單元測試、編譯通過；模擬器（語音總控 0.15.1-lab＋SoundFlow 0.10.2-lab，同簽章）測試台呼叫 folder_list 成功回應（模擬器沒匯入資料夾，回「還沒有匯入本機資料夾」）；**手機未驗證**
+- 教訓：Agent API 的 manifest 檔若直接當 describe 回傳，package 一定要在執行時換成實際套件名（正式版／LAB 版不同）
 
 ### 2026-12-13／電腦 A
 - 倬要求：新增「播放特定資料夾（含子資料夾）隨機曲目」的函式，給語音總控用

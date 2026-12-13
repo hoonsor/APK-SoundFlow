@@ -41,6 +41,15 @@ class AgentManifestTest {
         assertEquals(names, AgentManifest.actionNames(manifest))
     }
 
+    @Test fun describeUsesInstalledPackage() {
+        val raw = manifest.toString()
+        val lab = AgentManifest.forInstall(raw, "0.10.2-lab", "tw.hoonsor.soundflow.lab")
+        assertEquals("tw.hoonsor.soundflow.lab", lab.getString("package"))
+        assertEquals("0.10.2-lab", lab.getString("version"))
+        assertEquals(manifest.getJSONArray("actions").toString(), lab.getJSONArray("actions").toString())
+        assertEquals("tw.hoonsor.soundflow", AgentManifest.forInstall(raw, "0.10.2", "tw.hoonsor.soundflow").getString("package"))
+    }
+
     @Test fun deletingIsDestructive() {
         val actions = manifest.getJSONArray("actions")
         for (i in 0 until actions.length()) {

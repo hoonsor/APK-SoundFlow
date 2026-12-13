@@ -16,7 +16,7 @@ import tw.hoonsor.soundflow.data.TrackKind
 /**
  * Hoonsor Agent API（規格：APK-VoiceHub docs/AGENT_PROTOCOL.md）。
  * describe 直接回傳 docs/agent-manifest.json（編譯時複製進 assets，見 app/build.gradle.kts），
- * 只把 version 換成目前版本；所以 manifest 與 describe 不可能不一致。
+ * 只把 version 換成目前版本、package 換成實際安裝的套件名（LAB 版是 .lab）；其餘與 manifest 完全相同。
  * 已實作：folder_list、folder_play（v0.10.1，語音總控要用）；其他動作仍是規劃中，execute 回覆尚未完成。
  */
 class AgentProvider : HoonsorAgentProvider() {
@@ -29,7 +29,7 @@ class AgentProvider : HoonsorAgentProvider() {
 
     private val manifest: JSONObject by lazy {
         val raw = context!!.assets.open(MANIFEST_ASSET).bufferedReader().use { it.readText() }
-        JSONObject(raw).put("version", BuildConfig.VERSION_NAME)
+        AgentManifest.forInstall(raw, BuildConfig.VERSION_NAME, context!!.packageName)
     }
 
     override fun describe(): JSONObject = JSONObject(manifest.toString())
@@ -106,6 +106,14 @@ class AgentProvider : HoonsorAgentProvider() {
 
 /** 純邏輯，JVM 測試用 */
 object AgentManifest {
+    /**
+     * describe 的內容：manifest 檔＋目前版本＋實際套件名。
+     * 語音總控用 package 找要呼叫的 APP；v0.10.1 以前直接回傳檔案裡寫死的 tw.hoonsor.soundflow，
+     * LAB 版（tw.hoonsor.soundflow.lab）因此被當成「已不在手機上」（倬 2026-12-13 回報）。
+     */
+    fun forInstall(raw: String, version: String, packageName: String): JSONObject =
+        JSONObject(raw).put("version", version).put("package", packageName)
+
     fun actionNames(manifest: JSONObject): Set<String> {
         val arr = manifest.optJSONArray("actions") ?: return emptySet()
         return (0 until arr.length()).map { arr.getJSONObject(it).getString("name") }.toSet()
