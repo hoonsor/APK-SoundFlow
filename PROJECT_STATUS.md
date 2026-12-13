@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 目前版本 | v0.10.0（feat/log-upload 分支：Log 傳給 Claude；未合併、未打 tag）。v0.9.0（feat/logkit-backup 分支：問題排查紀錄＋自選備份資料夾；未合併、未打 tag）。v0.8.1（控制面板進度條；待實機確認，未打 tag）。v0.8.0 已合併進 main（每日自動備份＋還原，含播放模式三選一）；v0.7.x 小工具系列待實機確認、未打 tag；上一個正式版 v0.5.0 |
+| 目前版本 | v0.10.1（語音動作 folder_list、folder_play，Agent API 第一批可用動作；待實機確認，未打 tag）。v0.10.0 Log 傳給 Claude、v0.9.0 問題排查紀錄＋自選備份資料夾、v0.8.x 備份與小工具面板：皆已在 main、未打 tag；上一個正式版 v0.5.0 |
 | 階段 | SOP 第 5 步分版實作中（倬 2026-10-26 要求 YouTube 分享提前到 v0.4.0，先測它再測播放與小工具） |
 | GitHub | https://github.com/hoonsor/APK-SoundFlow（public） |
 | 最新測試版 | https://github.com/hoonsor/APK-SoundFlow/releases/tag/latest |
@@ -43,6 +43,7 @@
 
 | 版本 | 日期 | commit | 變更 | 為什麼 |
 |---|---|---|---|---|
+| v0.10.1 | 2026/12/13 | （本次） | Agent API 新增並實作 `folder_list`（查詢資料夾）、`folder_play`（播放資料夾，預設隨機、含子資料夾）；health 改回 ok | 倬要語音總控能說「隨機播放某資料夾」 |
 | v0.10.0 | 2026/12/06 | （feat/log-upload） | android-logkit 升 1.1.0；設定頁「問題排查紀錄」新增「傳給 Claude」（Log 存進備份資料夾，Dropsync 同步）、上傳狀態與「自動傳給 Claude」開關（每天一次、閃退／ANR 後下次啟動） | 倬不想再手動匯出、傳檔、貼給 Claude |
 | v0.9.0 | 2026/12/05 | （feat/logkit-backup） | 設定頁新增「問題排查紀錄」（分享 Log、存成檔案、清除）；記錄播放服務啟停、播放／暫停原因（音訊焦點、拔耳機）、換歌、睡眠計時、小工具按鈕、連線錯誤、閃退；備份可選自己的資料夾（android-auto-backup 1.1.0） | 倬要求每個 APP 都能一鍵匯出 Log 給 AI 排查，備份資料夾可自選 |
 | v0.8.1 | 2026/12/04 | （本次） | 小工具控制面板新增可拖曳的進度條（放開才跳轉）與已播／剩餘時間 | 倬：點小工具開的畫面沒有播放條可以拖 |
@@ -65,6 +66,8 @@
 | v0.1.0 | 2026/10/23 | 7cdaf63 | 骨架：正式版＋LAB 版、3 種佈景主題可切換、底部四分頁、Agent API describe、CI | SOP 第 4 步；先把編譯、簽章、發布管線跑通再做功能 |
 
 ## 待實機驗證
+
+- [ ] v0.10.1：語音總控 → 測試台 → SoundFlow → 查詢資料夾 → 執行，列出匯入的資料夾與子資料夾；播放資料夾 params `{"name":"佛曲"}` → 開始隨機播放且通知列出現；App 沒開、螢幕關著時用語音說「隨機播放佛曲資料夾」也能播（背景啟動前景服務的限制未驗證）
 
 - [ ] v0.10.0：設定 → 問題排查紀錄 → 按「傳給 Claude」，備份資料夾出現 `SoundFlow-log-*.txt` 並同步到 Dropbox；開關關閉後不再自動傳
 - [x] 正式版與 LAB 版可同時安裝，名稱分別為 SoundFlow／SoundFlow LAB
@@ -141,6 +144,15 @@
 4. SOP 第 5 步接下來（2026-10-26 再調整）：v0.7.x 待播佇列、搜尋 → v0.8.0 快取與 Drive 封存 → v0.9.0 Agent API 實作 → 備份、健康檢查
 
 ## 交接紀錄
+
+### 2026-12-13／電腦 A
+- 倬要求：新增「播放特定資料夾（含子資料夾）隨機曲目」的函式，給語音總控用
+- 完成 v0.10.1：manifest 新增 `folder_list`、`folder_play`（插在 playlist_play 後）；`agent/AgentFolders.kt`（純邏輯：列資料夾、比對、摘要）、`AgentProvider` 實作這兩個動作，其餘仍回 INTERNAL；health 改 ok:true＋說明只開放兩個動作；manifest 頂層 status 改 `partial`
+- **決定**：預設 shuffle=true、include_subfolders=true（倬的需求就是隨機＋含子資料夾）；另開 `folder_list` 讓語音總控的 x-options 下拉選單與 AI 能查名稱；比對分四層（名字等於→路徑等於→名字包含→路徑包含），避免「12」被「02誓言」之類的包含比對搶走；不放 undo
+- **放棄**：擴充 `playlist_play` 讓它也吃資料夾名（清單與資料夾同名時會混淆，且 playlist_play 本身還沒實作）
+- 驗證：103 個單元測試（新增 AgentFoldersTest 6 項）、相容檢查（只新增動作）、正式版／LAB 版編譯通過；LAB 版已裝進模擬器（簽章與語音總控 LAB 相同），但模擬器同時被另一個對話使用，**沒有做測試台實測**；**未實機測試**
+- 風險：App 完全沒在執行時由語音總控呼叫，播放服務要從背景啟動前景服務，ColorOS／Android 14 可能擋；實測若失敗，改成回 NEEDS_UI 開 App 再播
+- 語音總控說明書：APK-VoiceHub `docs/manual/MANUAL.md` 的 SoundFlow 章已新增兩節
 
 ### 2026-12-06／電腦 A（feat/log-upload worktree：D:\dev\wt\APK-SoundFlow-logkit）
 - 完成 v0.10.0：`HLog.java`、`HLogTest.kt` 換成 android-logkit 1.1.0（專案沒有自己的改動，直接覆蓋）；`ui/LogRows.kt` 新增主要按鈕「傳給 Claude」（`HLog.uploadAsync`，進行中顯示「整理中…」）、「分享 Log」改次要樣式、按鈕分兩列、上傳狀態與資料夾、「自動傳給 Claude」開關；README／AGENTS.md 更新

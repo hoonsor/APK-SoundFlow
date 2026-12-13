@@ -1,11 +1,11 @@
 {
   "api": 1,
-  "status": "planned",
+  "status": "partial",
   "app": "SoundFlow",
   "package": "tw.hoonsor.soundflow",
   "version": "0.0.0",
   "description": "倬的音訊播放器：播放新知雷達的 NotebookLM Podcast 與從 YouTube 分享進來的音檔，有桌面小工具、播放清單、倍速與睡眠計時。",
-  "notes": "Agent API 尚未實作；所有動作皆為規劃中。",
+  "notes": "Agent API 部分實作：folder_list、folder_play 可用；其餘動作仍是規劃中，呼叫會回 INTERNAL「還沒做好」。",
   "actions": [
     {
       "name": "track_list",
@@ -345,6 +345,66 @@
         "播通勤清單",
         "隨機播放未聽完的",
         "播最新加入的清單"
+      ]
+    },
+    {
+      "name": "folder_list",
+      "title": "查詢資料夾",
+      "description": "列出 SoundFlow 匯入的本機資料夾與底下各層子資料夾（含曲目數）；要播某個資料夾用 folder_play",
+      "risk": "read",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "只列出路徑包含這幾個字的資料夾（選填，不分大小寫與全半形）"
+          }
+        }
+      },
+      "examples": [
+        "SoundFlow 有哪些資料夾",
+        "我的音樂資料夾有哪些",
+        "佛曲資料夾底下有什麼"
+      ]
+    },
+    {
+      "name": "folder_play",
+      "title": "播放資料夾",
+      "description": "把某個本機資料夾（預設連同子資料夾）的曲目當成播放清單播放，預設隨機；播自訂或智慧清單用 playlist_play，播單一首用 track_play",
+      "risk": "reversible",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "資料夾名稱或路徑（由 folder_list 取得），模糊比對；多個符合時回 AMBIGUOUS",
+            "x-options": {
+              "action": "folder_list",
+              "items": "folders",
+              "value": "path",
+              "label": "path"
+            }
+          },
+          "shuffle": {
+            "type": "boolean",
+            "default": true,
+            "description": "true＝隨機播放（預設）、false＝依序播放"
+          },
+          "include_subfolders": {
+            "type": "boolean",
+            "default": true,
+            "description": "true＝連同所有子資料夾的曲目（預設）、false＝只播這一層"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "examples": [
+        "隨機播放佛曲資料夾",
+        "播 D selection 資料夾的歌",
+        "依序播放佛曲資料夾",
+        "只播佛曲這一層，不要子資料夾"
       ]
     },
     {

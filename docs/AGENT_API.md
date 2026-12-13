@@ -1,6 +1,6 @@
-# SoundFlow Agent API（規劃中）
+# SoundFlow Agent API（部分可用）
 
-> **狀態：規劃中。** App 尚未實作，以下動作都還不能呼叫。
+> **狀態：部分可用（v0.10.1 起）。** 已實作 `folder_list`、`folder_play`；其餘動作仍是規劃中，呼叫會回 `INTERNAL`「還沒做好」。
 > 協定本身（方法、錯誤碼、risk、相容規則、撰寫指南）以語音總控的 [AGENT_PROTOCOL.md](https://github.com/hoonsor/APK-VoiceHub/blob/main/docs/AGENT_PROTOCOL.md) 為準，這裡只寫本 APP 的動作。
 > 機器可讀版：`docs/agent-manifest.json`（實作時 `describe` 必須與它完全相同，以 JVM 測試比對）。
 > 套件名 `tw.hoonsor.soundflow`；provider authority `tw.hoonsor.soundflow.agent`（LAB 版 `tw.hoonsor.soundflow.lab.agent`）。
@@ -41,6 +41,8 @@
 | `queue_add` | 加入待播 | reversible | 下一首播放或排到最後 |
 | `playlist_list` | 查詢清單 | read | 自訂與智慧清單 |
 | `playlist_play` | 播放清單 | reversible | 播某個清單 |
+| `folder_list` | 查詢資料夾 | read | 本機資料夾與各層子資料夾（含曲目數）**✅ 可用** |
+| `folder_play` | 播放資料夾 | reversible | 把資料夾（預設含子資料夾）當播放清單，預設隨機 **✅ 可用** |
 | `playlist_track_add` | 加入清單 | reversible | 加進自訂清單（可順便建立） |
 | `track_rename` | 重新命名 | reversible | 改顯示名稱或還原原標題 |
 | `track_mark_played` | 標記已聽 | reversible | 已聽／未聽 |
@@ -98,6 +100,20 @@
 ### playlist_play
 - summary：「開始播通勤清單，共 12 集。」
 - 錯誤：`NOT_FOUND`「沒有叫通勤的清單，你有：學習、睡前。」；清單是空的 → `NOT_FOUND`「通勤清單是空的。」
+
+### folder_list（v0.10.1 可用）
+- 參數：`query`（選填）只列路徑包含這幾個字的資料夾
+- 資料夾清單從已掃描的曲目推得：沒有音檔的資料夾不列；第一次呼叫時讀手機裡的索引（不重掃）
+- data：`folders`［`{name, path, count}`］（最多 100 筆，`path`＝「匯入名稱/子資料夾/…」，`count` 含子資料夾）、`total`
+- summary：「本機有 2 個資料夾：Music、佛曲，底下還有 5 個子資料夾。」；沒有匯入任何資料夾 → 「SoundFlow 還沒有匯入本機資料夾…」
+
+### folder_play（v0.10.1 可用）
+- 參數：`name`（必填，名稱或 `folder_list` 的 path）、`shuffle`（預設 true）、`include_subfolders`（預設 true）；`name` 有 `x-options` 指向 `folder_list` 的 path
+- 比對：不分大小寫、全半形、空白；依序「名字完全相同 → 路徑完全相同 → 名字包含 → 路徑包含」，同一層有多個就回 `AMBIGUOUS`（candidates 是路徑，最多 5 個）
+- summary：「開始隨機播放「佛曲」的 42 首（含子資料夾）」；播放清單名稱顯示「本機 · 佛曲」
+- 錯誤：`INVALID_PARAMS`（沒給 name）；`NOT_FOUND`「找不到叫「爵士」的資料夾，要不要先問我有哪些資料夾？」；只播這一層但這層沒音檔 → `NOT_FOUND`；`AMBIGUOUS`「有 3 個資料夾符合「Live」，是哪一個？」
+- dryRun：只回「（試跑）會開始隨機播放…」，不播放
+- 沒有 undo（播放前的佇列不保留）
 
 ### playlist_track_add
 - summary：「已把〈…〉加到通勤清單。」；已在清單中：「〈…〉本來就在通勤清單裡。」
