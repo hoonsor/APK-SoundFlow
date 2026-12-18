@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 目前版本 | v0.10.2（修正 LAB 版被語音總控當成「已不在手機上」；語音動作 folder_list、folder_play；待實機確認，未打 tag）。v0.10.0 Log 傳給 Claude、v0.9.0 問題排查紀錄＋自選備份資料夾、v0.8.x 備份與小工具面板：皆已在 main、未打 tag；上一個正式版 v0.5.0 |
+| 目前版本 | v0.11.0（android-auto-backup 1.2.0：桌面儀表板可一鍵叫本 App 備份；未打 tag）。v0.10.2（修正 LAB 版被語音總控當成「已不在手機上」；語音動作 folder_list、folder_play；待實機確認，未打 tag）。v0.10.0 Log 傳給 Claude、v0.9.0 問題排查紀錄＋自選備份資料夾、v0.8.x 備份與小工具面板：皆已在 main、未打 tag；上一個正式版 v0.5.0 |
 | 階段 | SOP 第 5 步分版實作中（倬 2026-10-26 要求 YouTube 分享提前到 v0.4.0，先測它再測播放與小工具） |
 | GitHub | https://github.com/hoonsor/APK-SoundFlow（public） |
 | 最新測試版 | https://github.com/hoonsor/APK-SoundFlow/releases/tag/latest |
@@ -43,6 +43,7 @@
 
 | 版本 | 日期 | commit | 變更 | 為什麼 |
 |---|---|---|---|---|
+| v0.11.0 | 2026/12/19 | （本次） | android-auto-backup 升 1.2.0：新增 `BackupTriggerProvider`（authority `${applicationId}.hoonsorbackup`，限同簽章 `tw.hoonsor.permission.AGENT`），同簽章 App 用 `ContentResolver.call` 的 `run`／`status` 叫本 App 立即備份、回報狀態 | 桌面 App（108 號 HoonsorLauncher）儀表板要一鍵叫倬所有自己的 App 備份 |
 | v0.10.2 | 2026/12/13 | （本次） | describe 的 package 改回報實際安裝的套件名（LAB 版是 .lab） | 倬：語音總控設定自訂指令時顯示「SoundFlow 已不在手機上」 |
 | v0.10.1 | 2026/12/13 | 2dcc52c | Agent API 新增並實作 `folder_list`（查詢資料夾）、`folder_play`（播放資料夾，預設隨機、含子資料夾）；health 改回 ok | 倬要語音總控能說「隨機播放某資料夾」 |
 | v0.10.0 | 2026/12/06 | （feat/log-upload） | android-logkit 升 1.1.0；設定頁「問題排查紀錄」新增「傳給 Claude」（Log 存進備份資料夾，Dropsync 同步）、上傳狀態與「自動傳給 Claude」開關（每天一次、閃退／ANR 後下次啟動） | 倬不想再手動匯出、傳檔、貼給 Claude |
@@ -145,6 +146,14 @@
 4. SOP 第 5 步接下來（2026-10-26 再調整）：v0.7.x 待播佇列、搜尋 → v0.8.0 快取與 Drive 封存 → v0.9.0 Agent API 實作 → 備份、健康檢查
 
 ## 交接紀錄
+
+### 2026-12-19／電腦 A（feat/v0.11.0-backup-trigger）
+- 完成：用模組庫 `kit-add.ps1 android-auto-backup -Update` 升到 1.2.0（只新增 `BackupTriggerProvider.java`，AutoBackup／BackupJobService 與模組內容相同、沒有略過檔案）；AndroidManifest 加 provider（`${applicationId}.hoonsorbackup`、exported、permission `tw.hoonsor.permission.AGENT`、action `tw.hoonsor.backup.TRIGGER`）；`tw.hoonsor.permission.AGENT`（signature）原本就有宣告，沒另外加；版本 0.11.0；README「每日自動備份」加一句
+- 決定＋原因：讓桌面 App（108 號）儀表板一鍵叫倬所有自己的 App 備份；用 signature 權限擋非同簽章 App
+- 放棄＋原因：無
+- 驗證：本機 `:app:testProdDebugUnitTest :app:assembleProdDebug :app:assembleRelease` 全部通過（JVM 測試 104 項 0 失敗；prod／LAB 的 debug 與 release 都編譯成功；合併後的 manifest 確認有 provider）；**手機未驗證**（要等桌面 v0.22.0 儀表板的「一鍵備份」實機按一次，看本 App 備份資料夾多一份檔、狀態回報正確）
+- 下一步：倬裝新版後由桌面儀表板按「一鍵備份」驗證
+- 環境注意：沒有新增環境變數或套件
 
 ### 2026-12-13（第 2 段）／電腦 A
 - 倬回報：語音總控 LAB「設定 › 新增自訂指令 › 讀取資料」顯示 SoundFlow 的查詢動作都「已不在手機上」
