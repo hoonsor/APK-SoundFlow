@@ -43,6 +43,7 @@
 
 | 版本 | 日期 | commit | 變更 | 為什麼 |
 |---|---|---|---|---|
+| v0.12.0 | 2026-12-24 | kit/backup-1.3.0 | 共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾 | 倬要從桌面統一管理各 App 的備份位置（108 號 v0.24.0） |
 | v0.11.0 | 2026/12/19 | （本次） | android-auto-backup 升 1.2.0：新增 `BackupTriggerProvider`（authority `${applicationId}.hoonsorbackup`，限同簽章 `tw.hoonsor.permission.AGENT`），同簽章 App 用 `ContentResolver.call` 的 `run`／`status` 叫本 App 立即備份、回報狀態 | 桌面 App（108 號 HoonsorLauncher）儀表板要一鍵叫倬所有自己的 App 備份 |
 | v0.10.2 | 2026/12/13 | （本次） | describe 的 package 改回報實際安裝的套件名（LAB 版是 .lab） | 倬：語音總控設定自訂指令時顯示「SoundFlow 已不在手機上」 |
 | v0.10.1 | 2026/12/13 | 2dcc52c | Agent API 新增並實作 `folder_list`（查詢資料夾）、`folder_play`（播放資料夾，預設隨機、含子資料夾）；health 改回 ok | 倬要語音總控能說「隨機播放某資料夾」 |
@@ -146,6 +147,13 @@
 4. SOP 第 5 步接下來（2026-10-26 再調整）：v0.7.x 待播佇列、搜尋 → v0.8.0 快取與 Drive 封存 → v0.9.0 Agent API 實作 → 備份、健康檢查
 
 ## 交接紀錄
+
+### 2026-12-24／電腦 A（v0.12.0 共用模組升級，由 108 號桌面對話處理）
+- 完成：共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾
+- 決定＋原因：次版本號＋1，沿用上次升模組的做法
+- 驗證：本機單元測試 104 項全過、正式版編譯通過（版號調整前跑的，版號改後由 CI 再跑）；桌面叫它換位置的流程用待辦在模擬器驗過，這個 App 本身沒個別實測
+- 未完成／下一步：實機確認：桌面設定 › App 備份位置，選統一資料夾、勾選這個 App、按「改到統一資料夾」，這一列變成 ✓
+- 環境：用工作樹從 origin/main 開 kit/backup-1.3.0 分支合併，沒動到其他分支；合併前標籤 pre-merge-v0.12.0
 
 ### 2026-12-19／電腦 A（feat/v0.11.0-backup-trigger）
 - 完成：用模組庫 `kit-add.ps1 android-auto-backup -Update` 升到 1.2.0（只新增 `BackupTriggerProvider.java`，AutoBackup／BackupJobService 與模組內容相同、沒有略過檔案）；AndroidManifest 加 provider（`${applicationId}.hoonsorbackup`、exported、permission `tw.hoonsor.permission.AGENT`、action `tw.hoonsor.backup.TRIGGER`）；`tw.hoonsor.permission.AGENT`（signature）原本就有宣告，沒另外加；版本 0.11.0；README「每日自動備份」加一句
