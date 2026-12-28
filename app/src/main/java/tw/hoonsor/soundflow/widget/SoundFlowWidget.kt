@@ -144,7 +144,8 @@ private val WhiteSoft = Color(0xEBFFFFFF)
 private val OnWhite = Color(0xFF111A2E)
 private val ChipBg = Color(0x29FFFFFF)
 private val TrackBg = Color(0x47FFFFFF)
-private val Scrim = Color(0x85090D18)
+/** 封面上的暗色遮罩（約 52%），播放列小工具也用同一個 */
+internal val WidgetScrim = Color(0x85090D18)
 
 /** 背景圖先縮小並用 RGB_565：小工具的畫面要經過系統傳給桌面程式，圖太大會傳不過去 */
 @Composable
@@ -164,7 +165,7 @@ private fun Content(s: WidgetState, c: SfColors) {
         } else {
             Image(ImageProvider(R.drawable.ic_w_wave_art), contentDescription = null, contentScale = ContentScale.Crop, colorFilter = ColorFilter.tint(cp(c.accent.copy(alpha = 0.45f))), modifier = GlanceModifier.fillMaxSize())
         }
-        Box(GlanceModifier.fillMaxSize().background(cp(Scrim))) {}
+        Box(GlanceModifier.fillMaxSize().background(cp(WidgetScrim))) {}
         if (!s.hasTrack) Empty()
         else when (layout) {
             WidgetLayout.MINI -> Mini(s)

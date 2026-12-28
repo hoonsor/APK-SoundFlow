@@ -80,4 +80,12 @@ class PlayRowsTest {
         // 舊版存的快照沒有這個欄位
         assertNull(QueueSnapshot.fromJson(org.json.JSONObject(snap.toJson()).apply { remove("rowId") }.toString())?.rowId)
     }
+
+    @Test fun scenicStaysTheSameForOneRow() {
+        assertEquals(0, RowLogic.scenicIndex(null, 2))
+        val keys = (1..30).map { "FOLDER:u|資料夾$it" }
+        assertEquals(keys.map { RowLogic.scenicIndex(it, 2) }, keys.map { RowLogic.scenicIndex(it, 2) })
+        // 兩張都用得到，雜湊值是負數也不會超出範圍
+        assertEquals(setOf(0, 1), keys.map { RowLogic.scenicIndex(it, 2) }.toSet())
+    }
 }
