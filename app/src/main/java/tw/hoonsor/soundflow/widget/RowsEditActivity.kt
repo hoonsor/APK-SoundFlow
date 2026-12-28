@@ -2,6 +2,7 @@ package tw.hoonsor.soundflow.widget
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -63,7 +64,9 @@ class RowsEditActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // 底色固定是深色，系統列圖示一律用淺色（手機是淺色模式時才看得到）
+        val bar = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(bar, bar)
         val straightToAdd = intent.action == ACTION_ADD
         setContent {
             val theme by Graph.settings.theme.collectAsState(initial = SfThemeId.SIGNAL)
