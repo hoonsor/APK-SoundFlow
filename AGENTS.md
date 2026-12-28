@@ -64,7 +64,7 @@ app/src/main/java/tw/hoonsor/
    ├─ backup/BackupLogic.kt       備份 zip 純邏輯：選檔（白名單）、打包／解包、設定編碼、進度合併（BackupTest）
    ├─ backup/SoundFlowBackup.kt   匯出、還原、SoundFlowBackupSource（每日自動備份的來源）；UI 在 ui/BackupRows.kt
    ├─ widget/SoundFlowWidget.kt   桌面小工具（Glance）：三種版面、按鈕 ActionCallback、push() 推送狀態
-   ├─ widget/RowsWidget.kt        「播放列」小工具（F65）：LazyColumn，每列一份清單；RowAction 交給 PlayerConnection.playRow
+   ├─ widget/RowsWidget.kt        「播放列」小工具（F65）：背景是封面或內建風景圖（F67，`res/drawable-nodpi/widget_scenic_*.webp`）；LazyColumn，每列一份清單；RowAction 交給 PlayerConnection.playRow
    ├─ widget/RowsEditActivity.kt  播放列的編輯與新增頁（F66）
    ├─ widget/WidgetPickerActivity.kt  小工具「換清單」小視窗（只用手機快取）
    ├─ share/ShareActivity.kt      接收「分享 → SoundFlow 轉成音檔」：沒有畫面，送出後立刻關閉，結果用 Toast

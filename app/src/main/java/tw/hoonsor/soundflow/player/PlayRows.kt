@@ -95,6 +95,9 @@ object RowLogic {
         )
     }
 
+    /** 沒有封面時用第幾張風景圖：同一列固定同一張，換歌時背景才不會一直跳；沒有列在用時是第一張 */
+    fun scenicIndex(sourceKey: String?, count: Int): Int = sourceKey?.let { Math.floorMod(it.hashCode(), count) } ?: 0
+
     fun folderRef(rootUri: String, dir: String) = "$rootUri|$dir"
 
     fun newRow(id: String, s: RowSource): PlayRow =
