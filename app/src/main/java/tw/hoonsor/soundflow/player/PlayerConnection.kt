@@ -57,6 +57,9 @@ data class PlayerUi(
 
 data class UpNext(val id: String, val title: String, val channel: String?, val durationMs: Long, val thumbnailUrl: String?)
 
+/** 播放列的「播放中」：緩衝中也算，換歌時按鈕才不會閃回播放圖示 */
+val Player.rowPlaying: Boolean get() = playWhenReady && (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING)
+
 /** 套用播放模式（App 端的控制器與播放服務的播放器共用） */
 fun Player.applyMode(m: PlayMode) {
     repeatMode = if (m == PlayMode.ONE) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_ALL
@@ -207,7 +210,18 @@ class PlayerConnection(
      * 桌面「播放列」：step 0＝播放／暫停、-1＝上一首、+1＝下一首，只在這列自己的清單裡換。
      * 這列正在播放器裡就直接操作；不是的話先記住原本那列播到哪，再換成這列的清單。
      */
-    suspend fun playRow(rowId: String, step: Int) = withContext(Dispatchers.Main.immediate) {
+    suspend fun playRow(rowId: String, step: Int) = rowLock.withLock { playRowLocked(rowId, step) }
+
+    /** 連按時一個一個來：換清單途中快照已是新的、播放器還是舊的，同時跑會切到舊清單的歌 */
+    private val rowLock = Mutex()
+
+    /** 不等播放服務回報（約 0.5 秒後），先讓小工具的圖示與歌名變過來 */
+    private suspend fun showRow(rowId: String, c: MediaController) = Graph.rows.sync(
+        rowId, c.currentMediaItem?.mediaId, c.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty(), c.currentMediaItemIndex, c.mediaItemCount,
+        c.currentPosition.coerceAtLeast(0), c.duration.takeIf { it != C.TIME_UNSET } ?: (c.currentMediaItem?.mediaMetadata?.durationMs ?: 0), c.rowPlaying,
+    )
+
+    private suspend fun playRowLocked(rowId: String, step: Int) = withContext(Dispatchers.Main.immediate) {
         val row = Graph.rows.load().rows.firstOrNull { it.id == rowId } ?: return@withContext
         val c = controller()
         val loadedRow = if (c.mediaItemCount == 0) null else withContext(Dispatchers.IO) { QueueSnapshot.load(context)?.rowId }
@@ -223,6 +237,7 @@ class PlayerConnection(
                 }
             }
             refresh()
+            showRow(rowId, c)
             return@withContext
         }
         if (loadedRow != null) {
@@ -243,6 +258,7 @@ class PlayerConnection(
         c.applyMode(if (row.shuffle) PlayMode.SHUFFLE else PlayMode.ALL)
         startList(tracks, start, source?.name ?: row.name, pos, rowId)
         refresh()
+        showRow(rowId, c)
     }
 
     /** 編輯頁改了某列的循環／隨機；這列正在播放器裡就馬上套用 */

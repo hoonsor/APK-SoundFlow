@@ -270,7 +270,7 @@ class PlaybackService : MediaSessionService() {
             if (id != null) {
                 // 快照與播放器對得上才算這列在播：剛換清單的瞬間兩邊會差一步，下一次事件就會補正
                 val rowId = snap?.rowId?.takeIf { snap.tracks.getOrNull(state.index)?.id == id }
-                Graph.rows.sync(rowId, id, state.title, state.index, player.mediaItemCount, state.positionMs, state.durationMs, state.playing)
+                Graph.rows.sync(rowId, id, state.title, state.index, player.mediaItemCount, state.positionMs, state.durationMs, player.rowPlaying)
             }
             // 播放器被清空（例如停止）時保留上一次的內容，小工具才看得到「上次聽到哪」
             if (state.hasTrack || !WidgetState.load(applicationContext).hasTrack) {
