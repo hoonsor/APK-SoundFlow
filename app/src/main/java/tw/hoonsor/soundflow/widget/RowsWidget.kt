@@ -92,7 +92,9 @@ private fun cp(c: Color) = ColorProvider(c)
 
 // 背景一律是壓暗的圖片，所以文字與按鈕固定用白色系，不跟著佈景主題（淺色主題的深色字會看不見）
 private val White = Color.White
-private val WhiteSoft = Color(0xD9FFFFFF)
+/** 遮罩 60%，比 SoundFlowWidget 的 52% 暗一點：這裡整片都是小字，封面是純白時白字對比仍有 5:1 */
+private val Scrim = Color(0x99090D18)
+private val WhiteSoft = Color(0xEBFFFFFF)
 private val ButtonBg = Color(0x38FFFFFF)
 private val ActiveBg = Color(0x33FFFFFF)
 private val TrackBg = Color(0x47FFFFFF)
@@ -111,7 +113,7 @@ private fun Content(s: PlayRows, c: SfColors, cover: Bitmap?) {
             if (cover != null) ImageProvider(cover) else ImageProvider(SCENIC[RowLogic.scenicIndex(s.active?.sourceKey, SCENIC.size)]),
             contentDescription = null, contentScale = ContentScale.Crop, modifier = GlanceModifier.fillMaxSize(),
         )
-        Box(GlanceModifier.fillMaxSize().background(cp(WidgetScrim))) {}
+        Box(GlanceModifier.fillMaxSize().background(cp(Scrim))) {}
         Body(s, c)
     }
 }
