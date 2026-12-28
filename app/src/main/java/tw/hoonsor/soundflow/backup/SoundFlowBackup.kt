@@ -39,13 +39,14 @@ object SoundFlowBackup {
         return top + covers
     }
 
-    data class Restored(val settings: Int, val progress: Int, val covers: Int, val pending: Int, val queue: Boolean) {
+    data class Restored(val settings: Int, val progress: Int, val covers: Int, val pending: Int, val queue: Boolean, val rows: Boolean) {
         fun summary(): String = buildList {
             add("設定 $settings 項")
             add("收聽進度 $progress 集")
             if (covers > 0) add("封面 $covers 張")
             if (pending > 0) add("待送出分享 $pending 筆")
             if (queue) add("上次的播放清單")
+            if (rows) add("播放列")
         }.joinToString("、")
     }
 
@@ -76,10 +77,12 @@ object SoundFlowBackup {
                 if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
             }
             files[BackupLogic.QUEUE]?.let { File(dir, BackupLogic.QUEUE).writeBytes(it) }
+            files[BackupLogic.ROWS]?.let { File(dir, BackupLogic.ROWS).writeBytes(it) }
         }
         if (coverFiles.isNotEmpty()) Graph.covers.reloaded()
+        if (files.containsKey(BackupLogic.ROWS)) Graph.rows.reload()
 
-        return Restored(settings?.size ?: 0, progress.size, coverFiles.size, pending.size, files.containsKey(BackupLogic.QUEUE))
+        return Restored(settings?.size ?: 0, progress.size, coverFiles.size, pending.size, files.containsKey(BackupLogic.QUEUE), files.containsKey(BackupLogic.ROWS))
     }
 }
 

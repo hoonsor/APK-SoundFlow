@@ -51,8 +51,11 @@ object MediaItems {
  * 最後播放的清單快照（F26）：App 沒開、手機重開機後，按小工具的播放能從這裡接續。
  * 清單在 App 端開始播放時寫入；目前第幾集與位置由播放服務定期更新。
  */
-data class QueueSnapshot(val source: String, val tracks: List<Track>, val index: Int, val positionMs: Long) {
-    fun toJson(): String = JSONObject().put("source", source).put("index", index).put("position", positionMs)
+data class QueueSnapshot(val source: String, val tracks: List<Track>, val index: Int, val positionMs: Long,
+    /** 從桌面「播放列」開始播的，記是哪一列；其他入口是 null */
+    val rowId: String? = null,
+) {
+    fun toJson(): String = JSONObject().put("source", source).put("index", index).put("position", positionMs).put("rowId", rowId ?: JSONObject.NULL)
         .put("tracks", JSONArray(SfJson.tracksToJson(tracks))).toString()
 
     companion object {
@@ -60,7 +63,8 @@ data class QueueSnapshot(val source: String, val tracks: List<Track>, val index:
             val o = JSONObject(raw)
             val tracks = SfJson.parseTracks(o.getJSONArray("tracks").toString())
             if (tracks.isEmpty()) return null
-            QueueSnapshot(o.optString("source"), tracks, o.optInt("index").coerceIn(0, tracks.lastIndex), o.optLong("position").coerceAtLeast(0))
+            QueueSnapshot(o.optString("source"), tracks, o.optInt("index").coerceIn(0, tracks.lastIndex), o.optLong("position").coerceAtLeast(0),
+                if (o.isNull("rowId")) null else o.optString("rowId"))
         }.getOrNull()
 
         private fun file(context: Context) = File(context.filesDir, "last_queue.json")

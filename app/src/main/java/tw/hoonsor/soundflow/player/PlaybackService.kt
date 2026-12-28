@@ -247,11 +247,12 @@ class PlaybackService : MediaSessionService() {
             val thumb = m?.extras?.getString(MediaItems.EXTRA_THUMB)
             if (id != null && thumb != null && Graph.covers.fileFor(id) == null) Graph.covers.ensureThumb(id, thumb)
             val cover = id?.let { Graph.covers.fileFor(it) }
+            val snap = withContext(Dispatchers.IO) { QueueSnapshot.load(applicationContext) }
             val state = WidgetState(
                 title = m?.title?.toString().orEmpty(),
                 channel = m?.extras?.getString(MediaItems.EXTRA_CHANNEL),
                 kind = m?.extras?.getString(EXTRA_KIND),
-                source = withContext(Dispatchers.IO) { QueueSnapshot.load(applicationContext)?.source }.orEmpty(),
+                source = snap?.source.orEmpty(),
                 playing = player.isPlaying,
                 positionMs = player.currentPosition.coerceAtLeast(0),
                 durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: (m?.durationMs ?: 0),
@@ -266,6 +267,11 @@ class PlaybackService : MediaSessionService() {
                 coverPath = cover?.path,
                 coverStamp = cover?.lastModified() ?: 0,
             )
+            if (id != null) {
+                // 快照與播放器對得上才算這列在播：剛換清單的瞬間兩邊會差一步，下一次事件就會補正
+                val rowId = snap?.rowId?.takeIf { snap.tracks.getOrNull(state.index)?.id == id }
+                Graph.rows.sync(rowId, id, state.title, state.index, player.mediaItemCount, state.positionMs, state.durationMs, player.rowPlaying)
+            }
             // 播放器被清空（例如停止）時保留上一次的內容，小工具才看得到「上次聽到哪」
             if (state.hasTrack || !WidgetState.load(applicationContext).hasTrack) {
                 runCatching { SoundFlowWidget.push(applicationContext, state) }.onFailure { HLog.e(TAG, "更新桌面小工具失敗", it) }

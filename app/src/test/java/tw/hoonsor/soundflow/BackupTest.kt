@@ -43,7 +43,7 @@ class AutoBackupTest {
 class BackupTest {
     /** 模擬 filesDir 的實際內容（含 DataStore 與各種快取） */
     private val filesDir = listOf(
-        "progress.json", "last_queue.json", "pending_shares.json", "widget_state.json",
+        "progress.json", "last_queue.json", "pending_shares.json", "play_rows.json", "widget_state.json",
         "library.json", "local_library.json", "tracks_podcast.json", "tracks_youtube.json",
         "datastore/auth.preferences_pb", "datastore/settings.preferences_pb",
         "covers/abc.jpg", "covers/local_1a2b.found.jpg", "covers/x.found.jpg.tmp", "covers\\yt_9.found.jpg",
@@ -51,7 +51,7 @@ class BackupTest {
 
     @Test fun selectOnlyWhatCannotBeRebuilt() {
         assertEquals(
-            listOf("covers/local_1a2b.found.jpg", "covers/yt_9.found.jpg", "last_queue.json", "pending_shares.json", "progress.json"),
+            listOf("covers/local_1a2b.found.jpg", "covers/yt_9.found.jpg", "last_queue.json", "pending_shares.json", "play_rows.json", "progress.json"),
             BackupLogic.selectFiles(filesDir),
         )
     }

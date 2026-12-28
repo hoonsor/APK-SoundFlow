@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tw.hoonsor.soundflow.BuildConfig
+import tw.hoonsor.soundflow.Graph
 import tw.hoonsor.soundflow.data.ProgressRepository
 import tw.hoonsor.soundflow.data.SfUrls
 import tw.hoonsor.soundflow.data.SourceStyle
@@ -55,6 +56,9 @@ data class PlayerUi(
 }
 
 data class UpNext(val id: String, val title: String, val channel: String?, val durationMs: Long, val thumbnailUrl: String?)
+
+/** 播放列的「播放中」：緩衝中也算，換歌時按鈕才不會閃回播放圖示 */
+val Player.rowPlaying: Boolean get() = playWhenReady && (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING)
 
 /** 套用播放模式（App 端的控制器與播放服務的播放器共用） */
 fun Player.applyMode(m: PlayMode) {
@@ -145,7 +149,7 @@ class PlayerConnection(
      */
     fun playList(tracks: List<Track>, startIndex: Int, source: String = "") = scope.launch { startList(tracks, startIndex, source, null) }
 
-    private suspend fun startList(tracks: List<Track>, startIndex: Int, source: String, positionMs: Long?) {
+    private suspend fun startList(tracks: List<Track>, startIndex: Int, source: String, positionMs: Long?, rowId: String? = null) {
         val playable = tracks.mapNotNull { t -> MediaItems.of(t)?.let { t to it } }
         if (playable.isEmpty()) {
             _state.value = _state.value.copy(error = "這些音檔還不能播放（封存到 Drive 的要等之後的版本）")
@@ -157,7 +161,7 @@ class PlayerConnection(
         val label = source.ifBlank {
             when (playable[start].first.kind) { TrackKind.PODCAST -> "Podcast"; TrackKind.YOUTUBE -> "YouTube"; TrackKind.LOCAL -> "本機音檔" }
         }
-        withContext(Dispatchers.IO) { QueueSnapshot.save(context, QueueSnapshot(label, playable.map { it.first }, start, pos)) }
+        withContext(Dispatchers.IO) { QueueSnapshot.save(context, QueueSnapshot(label, playable.map { it.first }, start, pos, rowId)) }
         val c = controller()
         c.setMediaItems(playable.map { it.second }, start, pos)
         c.prepare()
@@ -167,7 +171,7 @@ class PlayerConnection(
     /** 播放器是空的（App 剛啟動、手機重開機）時，從快照接續上次的清單與位置 */
     private suspend fun resumeFromSnapshot(): Boolean {
         val snap = withContext(Dispatchers.IO) { QueueSnapshot.load(context) } ?: return false
-        startList(snap.tracks, snap.index, snap.source, snap.positionMs)
+        startList(snap.tracks, snap.index, snap.source, snap.positionMs, snap.rowId)
         return true
     }
 
@@ -200,6 +204,67 @@ class PlayerConnection(
         if (c.mediaItemCount == 0 && !resumeFromSnapshot()) return@withContext
         block(c)
         refresh()
+    }
+
+    /**
+     * 桌面「播放列」：step 0＝播放／暫停、-1＝上一首、+1＝下一首，只在這列自己的清單裡換。
+     * 這列正在播放器裡就直接操作；不是的話先記住原本那列播到哪，再換成這列的清單。
+     */
+    suspend fun playRow(rowId: String, step: Int) = rowLock.withLock { playRowLocked(rowId, step) }
+
+    /** 連按時一個一個來：換清單途中快照已是新的、播放器還是舊的，同時跑會切到舊清單的歌 */
+    private val rowLock = Mutex()
+
+    /** 不等播放服務回報（約 0.5 秒後），先讓小工具的圖示與歌名變過來 */
+    private suspend fun showRow(rowId: String, c: MediaController) = Graph.rows.sync(
+        rowId, c.currentMediaItem?.mediaId, c.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty(), c.currentMediaItemIndex, c.mediaItemCount,
+        c.currentPosition.coerceAtLeast(0), c.duration.takeIf { it != C.TIME_UNSET } ?: (c.currentMediaItem?.mediaMetadata?.durationMs ?: 0), c.rowPlaying,
+    )
+
+    private suspend fun playRowLocked(rowId: String, step: Int) = withContext(Dispatchers.Main.immediate) {
+        val row = Graph.rows.load().rows.firstOrNull { it.id == rowId } ?: return@withContext
+        val c = controller()
+        val loadedRow = if (c.mediaItemCount == 0) null else withContext(Dispatchers.IO) { QueueSnapshot.load(context)?.rowId }
+        if (loadedRow == rowId) {
+            when {
+                step == 0 && c.isPlaying -> c.pause()
+                else -> {
+                    if (step > 0 && c.hasNextMediaItem()) c.seekToNextMediaItem()
+                    if (step < 0 && c.hasPreviousMediaItem()) c.seekToPreviousMediaItem()
+                    if (c.playbackState == Player.STATE_IDLE) c.prepare()
+                    if (step == 0 && c.playbackState == Player.STATE_ENDED) c.seekTo(0)
+                    c.play()
+                }
+            }
+            refresh()
+            showRow(rowId, c)
+            return@withContext
+        }
+        if (loadedRow != null) {
+            val at = c.currentPosition.coerceAtLeast(0)
+            val id = c.currentMediaItem?.mediaId
+            Graph.rows.edit(loadedRow) { if (it.trackId == id) it.copy(positionMs = at) else it }
+        }
+        // 封存到 Drive 等不能播的先拿掉，第幾首才對得上
+        val source = Graph.rows.sources().firstOrNull { it.key == row.sourceKey }
+        val tracks = source?.tracks.orEmpty().filter { MediaItems.of(it) != null }
+        if (tracks.isEmpty()) {
+            Graph.rows.edit(rowId) { it.copy(count = 0, title = "") }
+            return@withContext
+        }
+        val now = RowLogic.indexIn(row, tracks)
+        val start = RowLogic.target(now, tracks.size, step, row.shuffle) { (0 until it).random() }
+        val pos = if (tracks[start].id == row.trackId && step == 0) row.positionMs else 0L
+        c.applyMode(if (row.shuffle) PlayMode.SHUFFLE else PlayMode.ALL)
+        startList(tracks, start, source?.name ?: row.name, pos, rowId)
+        refresh()
+        showRow(rowId, c)
+    }
+
+    /** 編輯頁改了某列的循環／隨機；這列正在播放器裡就馬上套用 */
+    suspend fun setRowShuffle(rowId: String, shuffle: Boolean) = withContext(Dispatchers.Main.immediate) {
+        Graph.rows.edit(rowId) { it.copy(shuffle = shuffle) }
+        if (Graph.rows.state.value.activeId == rowId) controller().applyMode(if (shuffle) PlayMode.SHUFFLE else PlayMode.ALL)
     }
 
     /** 小工具與播放頁共用的三段式播放模式 */
