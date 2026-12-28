@@ -110,6 +110,7 @@ class SoundFlowWidget : GlanceAppWidget() {
                 updateAppWidgetState(context, id) { it[KEY_STATE] = state.toJson(); it[KEY_THEME] = theme }
                 widget.update(context, id)
             }
+            RowsWidget.refresh(context)
         }
     }
 }

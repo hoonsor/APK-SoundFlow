@@ -131,6 +131,23 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/soundflow_widget_mini_info" />
         </receiver>
+        <receiver
+            android:name=".widget.RowsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_rows_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/soundflow_widget_rows_info" />
+        </receiver>
+        <activity
+            android:name=".widget.RowsEditActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SoundFlow" />
         <activity
             android:name=".widget.WidgetPickerActivity"
             android:exported="false"

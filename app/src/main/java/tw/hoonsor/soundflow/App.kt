@@ -18,6 +18,7 @@ import tw.hoonsor.soundflow.data.ProgressRepository
 import tw.hoonsor.soundflow.data.SettingsRepository
 import tw.hoonsor.soundflow.data.TrackRepository
 import tw.hoonsor.soundflow.data.supabase.SupabaseClient
+import tw.hoonsor.soundflow.player.PlayRowRepository
 import tw.hoonsor.soundflow.player.PlayerConnection
 
 class App : Application() {
@@ -48,6 +49,8 @@ object Graph {
         private set
     lateinit var player: PlayerConnection
         private set
+    lateinit var rows: PlayRowRepository
+        private set
     lateinit var covers: CoverStore
         private set
     lateinit var local: LocalRepository
@@ -70,6 +73,7 @@ object Graph {
         progress = ProgressRepository(app)
         jobs = JobRepository(app, supabase, auth)
         library = LibraryRepository(app, supabase, auth)
+        rows = PlayRowRepository(app)
         player = PlayerConnection(app, progress, appScope)
         appScope.launch {
             auth.load()

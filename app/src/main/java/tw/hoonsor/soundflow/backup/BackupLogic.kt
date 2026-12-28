@@ -19,6 +19,7 @@ import java.util.zip.ZipOutputStream
  * - settings.json：DataStore "settings" 的內容（每個值記型別）
  * - progress.json：收聽進度（只存在手機，雲端沒有）
  * - last_queue.json：上次的播放清單快照（小工具與「繼續播放」用）
+ * - play_rows.json：桌面「播放列」小工具的各列與播到哪（有才放）
  * - pending_shares.json：沒網路時存下、還沒送出的 YouTube 分享（有才放）
  * - covers/<id>.found.jpg：倬幫本機音檔挑的封面（從網路或手機選的，雲端沒有）
  *
@@ -35,10 +36,11 @@ object BackupLogic {
     const val PROGRESS = "progress.json"
     const val QUEUE = "last_queue.json"
     const val PENDING = "pending_shares.json"
+    const val ROWS = "play_rows.json"
     const val COVER_DIR = "covers/"
 
     /** 直接從 filesDir 複製的檔案（相對路徑） */
-    val PLAIN_FILES = listOf(PROGRESS, QUEUE, PENDING)
+    val PLAIN_FILES = listOf(PROGRESS, QUEUE, PENDING, ROWS)
 
     /** 單一項目上限：封面最大幾百 KB、JSON 更小；超過就當作不是自己的備份檔 */
     private const val MAX_ENTRY = 10_000_000

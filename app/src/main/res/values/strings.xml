@@ -10,4 +10,6 @@
     <string name="widget_bar_description">±10 秒、切歌、倍速、循環、換清單</string>
     <string name="widget_square_description">±10 秒、切歌、倍速、循環、換清單</string>
     <string name="widget_mini_description">播放／暫停、切歌</string>
+    <string name="widget_rows_label">播放列</string>
+    <string name="widget_rows_description">每列一個資料夾或清單，直接播放、上一首、下一首</string>
 </resources>
