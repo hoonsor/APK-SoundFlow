@@ -8,6 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -96,7 +97,8 @@ private val White = Color.White
 private val Scrim = Color(0x99090D18)
 private val WhiteSoft = Color(0xEBFFFFFF)
 private val ButtonBg = Color(0x38FFFFFF)
-private val ActiveBg = Color(0x33FFFFFF)
+/** 正在用的那列：重點色壓暗再半透明。用白色半透明的話，亮封面上的白字會變淡 */
+private fun activeBg(c: SfColors) = lerp(c.accent, Color.Black, 0.55f).copy(alpha = 0.65f)
 private val TrackBg = Color(0x47FFFFFF)
 private val SCENIC = listOf(R.drawable.widget_scenic_lake, R.drawable.widget_scenic_night)
 
@@ -147,7 +149,7 @@ private fun RowItem(r: PlayRow, s: PlayRows, c: SfColors) {
     val current = r.id == s.activeId
     val playing = s.isPlaying(r.id)
     val body = GlanceModifier.fillMaxWidth().padding(start = 10.dp)
-    Column(if (current) body.cornerRadius(12.dp).background(cp(ActiveBg)) else body) {
+    Column(if (current) body.cornerRadius(12.dp).background(cp(activeBg(c))) else body) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val text = GlanceModifier.defaultWeight()
             Column(if (current) text.clickable(actionStartActivity<WidgetPanelActivity>()) else text) {
