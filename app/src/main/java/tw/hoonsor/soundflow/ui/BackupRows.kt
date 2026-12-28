@@ -86,7 +86,7 @@ fun BackupRows() {
     Text(
         "存到 $folder，用 Dropsync 同步到 Dropbox。" +
             "內容：收聽進度、設定、上次的播放清單、自己挑的本機音檔封面、還沒送出的分享。" +
-            "內容沒變就不另存，只留最近 ${AutoBackup.KEEP} 份；不含登入與金鑰（還原後要重新登入），雲端的曲庫、標籤、清單本來就在 Supabase。",
+            "內容沒變就不另存，${AutoBackup.KEEP_RULE}；不含登入與金鑰（還原後要重新登入），雲端的曲庫、標籤、清單本來就在 Supabase。",
         style = SfType.body, color = c.muted,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
