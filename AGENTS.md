@@ -155,6 +155,10 @@ worker/                          N100 轉檔服務（Python 標準庫＋yt-dlp�
 - Ask：建立 GitHub repo、動 27 號專案的程式或資料表、在 N100 上安裝服務、Google Cloud OAuth 設定、下載字型等外部檔案
 - Never：提交任何 key／token／簽章檔；讀取或顯示 dotenvx 解密後的值；force push
 
+## 小工具預覽圖（2026-12-28 倬要求，必做）
+
+每個桌面小工具（含之後新增的）都要有 `android:previewImage`（PNG，小工具真正的樣子、虛構資料），並保留或補上 `android:previewLayout`。倬的桌面只讀 `previewImage`，沒有就只顯示 APP 圖示。外觀改了要同一版重產。完整規則與做法：`D:\01-Project\36-Claude使用流程改善\skills\hoonsor-android-app\SKILL.md`「桌面小工具」。
+
 ## 編譯與發布：GitHub Actions 不能用時改用本機（2026-12-20）
 
 - GitHub Actions 不能用（額度用完、CI 壞掉或被擋）時，不要乾等 CI，直接在本機編譯，也可以發布：
