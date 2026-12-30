@@ -55,7 +55,7 @@ import tw.hoonsor.soundflow.ui.theme.SfThemeId
 import tw.hoonsor.soundflow.ui.theme.SfType
 import tw.hoonsor.soundflow.ui.theme.SoundFlowTheme
 
-/** 桌面「播放列」的編輯頁：刪除（可復原）、排序、循環或隨機，以及新增列（F66） */
+/** 桌面「播放列」的編輯頁：刪除（可復原）、排序、播放模式（循環、單曲、隨機），以及新增列（F66） */
 class RowsEditActivity : ComponentActivity() {
     companion object {
         const val ACTION_ADD = "tw.hoonsor.soundflow.rows.ADD"
@@ -135,10 +135,10 @@ private fun EditRows(rows: List<PlayRow>, onBack: () -> Unit, onAdd: () -> Unit)
                         Text(r.name, style = SfType.rowTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${r.type.label} · ${r.count} 首", style = SfType.body, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    val mode = if (r.shuffle) "隨機" else "循環"
+                    val mode = r.mode.short
                     Box(
                         Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.surface2)
-                            .clickable(role = Role.Button) { scope.launch { Graph.player.setRowShuffle(r.id, !r.shuffle) } }
+                            .clickable(role = Role.Button) { scope.launch { Graph.player.cycleRowMode(r.id) } }
                             .semantics { contentDescription = "${r.name}的播放模式：$mode" }.padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text(mode, style = SfType.body, color = c.text) }

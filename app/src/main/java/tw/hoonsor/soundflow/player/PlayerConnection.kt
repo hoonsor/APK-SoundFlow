@@ -229,8 +229,9 @@ class PlayerConnection(
             when {
                 step == 0 && c.isPlaying -> c.pause()
                 else -> {
-                    if (step > 0 && c.hasNextMediaItem()) c.seekToNextMediaItem()
-                    if (step < 0 && c.hasPreviousMediaItem()) c.seekToPreviousMediaItem()
+                    // 單曲循環時 Media3 不會頭尾相接，到頭了自己繞回去
+                    if (step > 0) { if (c.hasNextMediaItem()) c.seekToNextMediaItem() else c.seekToDefaultPosition(0) }
+                    if (step < 0) { if (c.hasPreviousMediaItem()) c.seekToPreviousMediaItem() else c.seekToDefaultPosition(c.mediaItemCount - 1) }
                     if (c.playbackState == Player.STATE_IDLE) c.prepare()
                     if (step == 0 && c.playbackState == Player.STATE_ENDED) c.seekTo(0)
                     c.play()
@@ -253,18 +254,19 @@ class PlayerConnection(
             return@withContext
         }
         val now = RowLogic.indexIn(row, tracks)
-        val start = RowLogic.target(now, tracks.size, step, row.shuffle) { (0 until it).random() }
+        val start = RowLogic.target(now, tracks.size, step, row.mode) { (0 until it).random() }
         val pos = if (tracks[start].id == row.trackId && step == 0) row.positionMs else 0L
-        c.applyMode(if (row.shuffle) PlayMode.SHUFFLE else PlayMode.ALL)
+        c.applyMode(row.mode)
         startList(tracks, start, source?.name ?: row.name, pos, rowId)
         refresh()
         showRow(rowId, c)
     }
 
-    /** 編輯頁改了某列的循環／隨機；這列正在播放器裡就馬上套用 */
-    suspend fun setRowShuffle(rowId: String, shuffle: Boolean) = withContext(Dispatchers.Main.immediate) {
-        Graph.rows.edit(rowId) { it.copy(shuffle = shuffle) }
-        if (Graph.rows.state.value.activeId == rowId) controller().applyMode(if (shuffle) PlayMode.SHUFFLE else PlayMode.ALL)
+    /** 編輯頁切換某列的播放模式（循環 → 單曲 → 隨機）；這列正在播放器裡就馬上套用 */
+    suspend fun cycleRowMode(rowId: String) = withContext(Dispatchers.Main.immediate) {
+        Graph.rows.edit(rowId) { it.copy(mode = it.mode.next()) }
+        val s = Graph.rows.state.value
+        if (s.activeId == rowId) s.active?.let { controller().applyMode(it.mode) }
     }
 
     /** 小工具與播放頁共用的三段式播放模式 */

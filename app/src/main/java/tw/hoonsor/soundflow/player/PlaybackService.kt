@@ -150,11 +150,13 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            // 自動播到下一集：上一集算聽完；睡眠計時設成「本集結束」就停
+            // 自動播到下一集：上一集算聽完
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 previousId?.let { id -> scope.launch { Graph.progress.markPlayed(id, true) } }
-                if (sleepEndOfTrack) { HLog.i(TAG, "睡眠計時（本集結束）到，暫停播放"); player.pause(); clearSleep() }
             }
+            // 單曲循環重播同一首也算這首結束
+            val finished = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+            if (finished && sleepEndOfTrack) { HLog.i(TAG, "睡眠計時（本集結束）到，暫停播放"); player.pause(); clearSleep() }
             previousId = mediaItem?.mediaId
             HLog.i(TAG, "換到：${nowPlaying()}（${PlayerLogText.transitionReason(reason)}）")
             applyKindSpeed(mediaItem)

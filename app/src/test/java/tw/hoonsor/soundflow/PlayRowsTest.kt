@@ -10,6 +10,7 @@ import tw.hoonsor.soundflow.data.Playlist
 import tw.hoonsor.soundflow.data.SortSpec
 import tw.hoonsor.soundflow.data.Track
 import tw.hoonsor.soundflow.data.TrackKind
+import tw.hoonsor.soundflow.player.PlayMode
 import tw.hoonsor.soundflow.player.PlayRow
 import tw.hoonsor.soundflow.player.PlayRows
 import tw.hoonsor.soundflow.player.QueueSnapshot
@@ -25,9 +26,22 @@ class PlayRowsTest {
     private fun row(id: String) = PlayRow(id, RowType.SMART, id, "清單 $id")
 
     @Test fun jsonRoundTrip() {
-        val s = PlayRows(listOf(row("a").copy(shuffle = true, trackId = "t", title = "歌", index = 3, count = 9, positionMs = 1234), row("b")), "a", true, 5000)
+        val s = PlayRows(listOf(row("a").copy(mode = PlayMode.ONE, trackId = "t", title = "歌", index = 3, count = 9, positionMs = 1234), row("b")), "a", true, 5000)
         assertEquals(s, PlayRows.fromJson(s.toJson()))
         assertEquals(PlayRows(), PlayRows.fromJson("壞掉的檔"))
+    }
+
+    /** v0.13.1 以前存的檔只有 shuffle，升級後設定不能跑掉 */
+    @Test fun readsOldShuffleField() {
+        fun old(shuffle: Boolean) = PlayRows.fromJson("""{"rows":[{"id":"a","type":"SMART","ref":"a","name":"a","shuffle":$shuffle}]}""").rows.single().mode
+        assertEquals(PlayMode.SHUFFLE, old(true)); assertEquals(PlayMode.ALL, old(false))
+    }
+
+    /** 單曲循環時手動按上下首仍照順序換歌，頭尾相接 */
+    @Test fun singleModeStillSteps() {
+        assertEquals(0, RowLogic.target(2, 3, 1, PlayMode.ONE) { 1 })
+        assertEquals(2, RowLogic.target(0, 3, -1, PlayMode.ONE) { 1 })
+        assertEquals(1, RowLogic.target(1, 3, 0, PlayMode.ONE) { 0 })
     }
 
     @Test fun onlyActiveRowIsPlaying() {
@@ -38,12 +52,12 @@ class PlayRowsTest {
     }
 
     @Test fun stepStaysInsideList() {
-        assertEquals(0, RowLogic.target(2, 3, 1, false) { 0 })   // 最後一首的下一首繞回第一首
-        assertEquals(2, RowLogic.target(0, 3, -1, false) { 0 })
-        assertEquals(1, RowLogic.target(1, 3, 0, true) { 0 })    // 只按播放不換歌
-        assertEquals(0, RowLogic.target(0, 1, 1, true) { 0 })
+        assertEquals(0, RowLogic.target(2, 3, 1, PlayMode.ALL) { 0 })   // 最後一首的下一首繞回第一首
+        assertEquals(2, RowLogic.target(0, 3, -1, PlayMode.ALL) { 0 })
+        assertEquals(1, RowLogic.target(1, 3, 0, PlayMode.SHUFFLE) { 0 })    // 只按播放不換歌
+        assertEquals(0, RowLogic.target(0, 1, 1, PlayMode.SHUFFLE) { 0 })
         // 隨機一定換到別首
-        for (now in 0 until 5) for (r in 0 until 4) assertTrue(RowLogic.target(now, 5, 1, true) { r }.let { it != now && it in 0..4 })
+        for (now in 0 until 5) for (r in 0 until 4) assertTrue(RowLogic.target(now, 5, 1, PlayMode.SHUFFLE) { r }.let { it != now && it in 0..4 })
     }
 
     @Test fun remembersTrackEvenIfListChanged() {
