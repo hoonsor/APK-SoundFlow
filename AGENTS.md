@@ -21,6 +21,8 @@
 | `docs/agent-manifest.json` | 語音動作的機器可讀清單；`describe` 直接回傳它 |
 | `PROJECT_STATUS.md` | 版本、任務勾選、交接紀錄、下一步 |
 | `README.md` | 給倬的使用說明 |
+| `.claude/skills/verify/SKILL.md` | 改 App 後的驗收步驟（測試＋模擬器實測），交付前照做 |
+| `docs/handoff-archive.md` | 較早的交接紀錄 |
 
 ## 技術棧
 
