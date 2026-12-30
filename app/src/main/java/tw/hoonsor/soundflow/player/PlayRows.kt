@@ -23,7 +23,7 @@ data class PlayRow(
     val type: RowType,
     val ref: String,
     val name: String,
-    val shuffle: Boolean = false,
+    val mode: PlayMode = PlayMode.ALL,
     val trackId: String? = null,
     val title: String = "",
     val index: Int = 0,
@@ -46,7 +46,8 @@ data class PlayRows(
 
     fun toJson(): String = JSONObject().put("activeId", activeId ?: JSONObject.NULL).put("playing", playing).put("duration", durationMs)
         .put("rows", JSONArray(rows.map { r ->
-            JSONObject().put("id", r.id).put("type", r.type.name).put("ref", r.ref).put("name", r.name).put("shuffle", r.shuffle)
+            JSONObject().put("id", r.id).put("type", r.type.name).put("ref", r.ref).put("name", r.name).put("mode", r.mode.name)
+                .put("shuffle", r.mode == PlayMode.SHUFFLE)   // v0.13.1 以前只認得這個欄位，留著才能退回舊版
                 .put("trackId", r.trackId ?: JSONObject.NULL).put("title", r.title).put("index", r.index).put("count", r.count).put("position", r.positionMs)
         })).toString()
 
@@ -59,7 +60,8 @@ data class PlayRows(
                     val r = a.getJSONObject(i)
                     val type = RowType.entries.firstOrNull { it.name == r.optString("type") } ?: return@mapNotNull null
                     PlayRow(
-                        r.getString("id"), type, r.optString("ref"), r.optString("name"), r.optBoolean("shuffle"),
+                        r.getString("id"), type, r.optString("ref"), r.optString("name"),
+                        if (r.has("mode")) PlayMode.fromKey(r.optString("mode")) else if (r.optBoolean("shuffle")) PlayMode.SHUFFLE else PlayMode.ALL,
                         if (r.isNull("trackId")) null else r.optString("trackId"), r.optString("title"),
                         r.optInt("index"), r.optInt("count"), r.optLong("position").coerceAtLeast(0),
                     )
@@ -108,13 +110,13 @@ object RowLogic {
         tracks.indexOfFirst { it.id == row.trackId }.takeIf { it >= 0 } ?: row.index.coerceIn(0, (tracks.size - 1).coerceAtLeast(0))
 
     /**
-     * 沒在播的列按上一首（-1）、下一首（+1）、播放（0）要從第幾首開始。頭尾相接；隨機的列換歌時抽一首不同的。
+     * 沒在播的列按上一首（-1）、下一首（+1）、播放（0）要從第幾首開始。頭尾相接；隨機的列換歌時抽一首不同的，單曲循環的列照順序換。
      * random(n) 回傳 0 until n
      */
-    fun target(current: Int, count: Int, step: Int, shuffle: Boolean, random: (Int) -> Int): Int = when {
+    fun target(current: Int, count: Int, step: Int, mode: PlayMode, random: (Int) -> Int): Int = when {
         count <= 1 -> 0
         step == 0 -> current
-        shuffle -> (current + 1 + random(count - 1)) % count
+        mode == PlayMode.SHUFFLE -> (current + 1 + random(count - 1)) % count
         else -> (current + step + count) % count
     }
 
